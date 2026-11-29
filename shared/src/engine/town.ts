@@ -2,7 +2,7 @@
 // งานต้มตุ๋นหลักยังวันละ 1 งาน แต่ต้องเดินไปทำที่ตึกของงานนั้น ฟอกเงินและตลาดมืดย้ายไปอยู่ที่ตลาดริมคลอง
 // นอนที่บ้านคือจบวัน ผังเมือง (พิกัด ถนน โซน) ตรงกับภาพเมืองของ GPT (art/khlong-saeng-comic-zones.html)
 import type { GameContent } from '../types/content';
-import type { GameState, TownActId, TownPlaceId } from '../types/state';
+import type { GameState, TownActId, TownDay, TownPlaceId } from '../types/state';
 import { campaignDays } from './campaign';
 import { clampHeat, HEAT_MAX } from './effects';
 import { invariant } from './errors';
@@ -566,6 +566,16 @@ function isOpen(window: [number, number], at: number): boolean {
   return at >= window[0] && at < window[1];
 }
 
+const freshDay = (at: TownPlaceId): TownDay => ({
+  path: [at],
+  walked: 0,
+  detours: 0,
+  detourExtra: 0,
+  bts: 0,
+  notes: [],
+});
+const dayOf = (t: NonNullable<GameState['town']>): TownDay => (t.today ??= freshDay(t.at));
+
 export function newTown(): NonNullable<GameState['town']> {
   return { at: 'home', clock: DAY_START, used: [], skill: 0, ties: 0 };
 }
@@ -579,8 +589,18 @@ export function townGo(s: GameState, to: TownPlaceId, detour = false): void {
   invariant(r, 'no way around the checkpoint');
   invariant(t.clock + r.minutes <= DAY_END, 'too late to walk there');
   if (r.fare) pay(s, r.fare);
+  const d = dayOf(t);
+  d.walked += r.minutes;
+  d.path.push(to);
+  if (r.bts) d.bts++;
+  if (detour) {
+    d.detours++;
+    const fast = townRoute(s, to);
+    d.detourExtra += Math.max(0, r.minutes - (fast?.minutes ?? r.minutes));
+  }
   t.clock += r.minutes;
   t.at = to;
+  if (to === 'market') d.marketAt = t.clock;
   // ด่านตำรวจจำหน้าได้วันละครั้ง
   if (r.patrol && s.heat >= town.patrolHeat && !t.spotted) {
     t.spotted = true;
@@ -661,6 +681,7 @@ export function townAct(s: GameState, id: TownActId, rng: Rng): 'wash' | 'shop' 
   t.clock += a.minutes;
   if (!t.used.includes(id)) t.used.push(id);
   const result = (textKey: string, heat = 0, success = true) =>
+    dayOf(t).notes.push(textKey) &&
     s.lastResults.push({ kind: 'town', textKey, ...(heat ? { heat } : {}), success });
   const cool = (n: number) => {
     const before = s.heat;
@@ -763,12 +784,37 @@ export function townSleep(s: GameState): void {
     clampHeat(s);
     s.lastResults.push({ kind: 'town', textKey: 'rough', heat: town.roughHeat, success: false });
   }
+  // จดการเดินทางของวันนี้ไว้ให้ข่าวพรุ่งนี้เล่า
+  const log = s.history.at(-1);
+  if (log?.day !== s.day) return;
+  const d = dayOf(t);
+  const closes = actOf('wash').open?.[1] ?? DAY_END;
+  let missedWash: NonNullable<GameState['history'][number]['trip']>['missedWash'];
+  if (log.methodId && !t.used.includes('wash') && s.dirtyCash > 0) {
+    const late = d.marketAt !== undefined ? d.marketAt >= closes : t.clock >= closes;
+    const detourCost = d.marketAt !== undefined && d.marketAt - d.detourExtra < closes;
+    missedWash = {
+      dirty: s.dirtyCash,
+      reason: late ? (d.detours > 0 && detourCost ? 'detour' : 'late') : 'skipped',
+    };
+  }
+  log.trip = {
+    ...d,
+    path: [...d.path],
+    notes: [...d.notes],
+    end: t.clock,
+    sleptAt: t.at,
+    spotted: t.spotted === true,
+    ...(missedWash && { missedWash }),
+    night: [],
+  };
 }
 
 /** ตอนข้ามคืน: เว็บพนัน งบโครงการ เส้นสาย แล้วเริ่มวันใหม่ */
 export function townNight(s: GameState, rng: Rng): void {
   const t = s.town;
   if (!t) return;
+  const before = s.lastResults.length;
   const night = s.day;
   if (t.serverUntil !== undefined && t.serverUntil >= night) {
     const raidPct = Math.max(0, s.heat - town.serverRaidFrom) / 3;
@@ -817,12 +863,17 @@ export function townNight(s: GameState, rng: Rng): void {
   }
   s.heat = Math.min(HEAT_MAX - 1, s.heat);
   clampHeat(s);
+  const trip = s.history.at(-1)?.day === s.day ? s.history.at(-1)?.trip : undefined;
+  if (trip)
+    for (const r of s.lastResults.slice(before))
+      if (r.kind === 'town' && r.textKey) trip.night.push(r.textKey);
   t.clock = t.rough ? ROUGH_START : DAY_START;
   t.at = 'home';
   t.used = [];
   delete t.permit;
   delete t.rough;
   delete t.spotted;
+  t.today = freshDay('home');
 }
 
 export function clockLabel(min: number): string {

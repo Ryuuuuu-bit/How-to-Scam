@@ -628,7 +628,11 @@ export function DayPlanner({
         </details>
       )}
       <RetireButton dispatch={dispatch} />
-      <div className="planner-actions" role="group" aria-label="ยืนยันแผนวันนี้">
+      <div
+        className={`planner-actions ${town ? 'is-town' : ''}`}
+        role="group"
+        aria-label="ยืนยันแผนวันนี้"
+      >
         {method && preview && (
           <details className="plan-receipt">
             <summary>

@@ -194,6 +194,14 @@ export function PlayScreen({
                 portrait={portrait}
                 place={townPick}
                 onPlace={setTownPick}
+                onPlan={(methodId) => {
+                  // เปิดงานนี้ในหน้าวางแผนด้านล่าง เพื่อซื้อของเสริมหรือรับงานด่วน
+                  setBoardPick(methodId);
+                  window.setTimeout(() => {
+                    const kit = document.getElementById('daily-kit');
+                    kit?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                  }, 120);
+                }}
               />
             )
           : state.phase !== 'ended' &&

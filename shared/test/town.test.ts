@@ -134,3 +134,27 @@ describe('Khlong Saeng town (town1)', () => {
     expect(s.day).toBeGreaterThan(3);
   });
 });
+
+describe('town trip log for the next morning paper', () => {
+  it('records the route, and why dirty money was not laundered', () => {
+    let s = newGame(seed('trip'), 'ex_insurance', content);
+    s = untilTown(play(s, { t: 'choosePlan', methodId: 'fake_shop' }, { t: 'confirmInvest' }));
+    s = { ...s, dirtyCash: Math.max(s.dirtyCash, 2_000) };
+    const skipped = play(s, { t: 'go', place: 'park' }, { t: 'go', place: 'home' }, { t: 'sleep' });
+    const trip = skipped.history.find((h) => h.day === 1)?.trip;
+    expect(trip?.path).toEqual(['home', 'park', 'home']);
+    expect(trip?.walked).toBeGreaterThan(0);
+    expect(trip?.missedWash?.reason).toBe('skipped');
+    // ไปถึงตลาดหลังร้านทองปิด
+    const late = {
+      ...s,
+      town: { ...(s.town as NonNullable<GameState['town']>), clock: 19 * 60 + 50 },
+    };
+    const missed = play(late, { t: 'go', place: 'market' }, { t: 'sleep' });
+    const t2 = missed.history.find((h) => h.day === 1)?.trip;
+    expect(t2?.marketAt).toBeGreaterThanOrEqual(20 * 60);
+    expect(t2?.missedWash?.reason).toBe('late');
+    expect(t2?.sleptAt).toBe('market');
+    expect(missed.town?.today?.path).toEqual(['home']);
+  });
+});

@@ -101,6 +101,8 @@ export interface DayLog {
   relief?: 'mascot' | 'stage' | 'favor';
   liveCat?: 'lift' | 'stay' | 'sale';
   natFirstPay?: boolean;
+  /** เมืองคลองแสง: วันนี้เดินไปไหนมาบ้าง */
+  trip?: TripLog;
   opening?: 'mother' | 'guild' | 'parcel';
   recruits?: string[];
   interview?: 'henchman' | 'cat';
@@ -149,7 +151,8 @@ export interface LastResult {
 }
 
 /** สถานที่ในเมืองคลองแสง (กติกา town1) */
-export type TownPlaceId = 'home' | 'park' | 'army' | 'police' | 'bts' | 'civic' | 'market' | 'school' | 'server';
+export type TownPlaceId =
+  'home' | 'park' | 'army' | 'police' | 'bts' | 'civic' | 'market' | 'school' | 'server';
 export type TownActId =
   | 'nap'
   | 'stroll'
@@ -183,15 +186,55 @@ export interface TownState {
   rough?: boolean;
   /** วันนี้โดนด่านตำรวจจำหน้าแล้ว */
   spotted?: boolean;
+  /** บันทึกการเดินทางของวันนี้ (ใช้เล่าข่าวพรุ่งนี้) */
+  today?: TownDay;
+}
+
+export interface TownDay {
+  /** ที่ที่ไปตามลำดับ เริ่มจากที่ตื่น */
+  path: TownPlaceId[];
+  /** นาทีที่ใช้เดินทางทั้งวัน */
+  walked: number;
+  detours: number;
+  /** นาทีที่เสียเพิ่มเพราะอ้อมด่าน */
+  detourExtra: number;
+  bts: number;
+  /** เวลาที่ไปถึงตลาดครั้งล่าสุด */
+  marketAt?: number;
+  /** ผลเด่นของวัน (textKey ของผลในเมือง) */
+  notes: string[];
+}
+
+/** สรุปการเดินทางของวัน ติดไปกับบันทึกของวันนั้น */
+export interface TripLog extends TownDay {
+  /** เวลาที่เข้านอน */
+  end: number;
+  sleptAt: TownPlaceId;
+  spotted: boolean;
+  missedWash?: { dirty: number; reason: 'detour' | 'late' | 'skipped' };
+  /** เรื่องตอนกลางคืน (เว็บพนัน งบโครงการ ข่าวฉาว) */
+  night: string[];
 }
 
 export type SoiPlaceId = 'market' | 'temple' | 'field' | 'dorm' | 'mookata';
 export type SoiForm = 'patron' | 'local' | 'show';
 export type SoiNpcId = 'jae' | 'uncle' | 'coach' | 'auntie' | 'hia';
-export type EvidenceKind = 'shift' | 'sting' | 'clip' | 'exposed' | 'crash' | 'paper' | 'witness' | 'decoy' | 'contraband' | 'victim' | 'oldcase';
+export type EvidenceKind =
+  | 'shift'
+  | 'sting'
+  | 'clip'
+  | 'exposed'
+  | 'crash'
+  | 'paper'
+  | 'witness'
+  | 'decoy'
+  | 'contraband'
+  | 'victim'
+  | 'oldcase';
 
 /** หมวดเงินในสรุปบัญชี */
-export type FlowKind = 'job' | 'gear' | 'events' | 'launder' | 'shop' | 'wages' | 'escape' | 'other';
+export type FlowKind =
+  'job' | 'gear' | 'events' | 'launder' | 'shop' | 'wages' | 'escape' | 'other';
 
 /** เหยื่อที่จะกลับมาหา (กติกา 1.2) */
 export interface VictimReturn {
@@ -255,7 +298,15 @@ export interface GameState {
   soi?: SoiState;
   case?: SoiCase;
   market?: MarketState;
-  careers?: Record<string, { branch: 'face' | 'boss'; since: number; decision?: 'patron' | 'local' | 'talent'; finale?: 'fee' | 'credit' }>;
+  careers?: Record<
+    string,
+    {
+      branch: 'face' | 'boss';
+      since: number;
+      decision?: 'patron' | 'local' | 'talent';
+      finale?: 'fee' | 'credit';
+    }
+  >;
   favorDay?: number;
   advanceDay?: number;
   maxDays: number;
@@ -356,7 +407,12 @@ export type Action =
   | { t: 'relief'; job: 'mascot' | 'stage' | 'advance' | 'favor' }
   | { t: 'replyOrigin'; reply: 'help' | 'later' }
   | { t: 'readOrigin' }
-  | { t: 'choosePlan'; methodId: MethodId | null; opening?: true | undefined; rush?: true | undefined }
+  | {
+      t: 'choosePlan';
+      methodId: MethodId | null;
+      opening?: true | undefined;
+      rush?: true | undefined;
+    }
   | { t: 'invest'; itemId: ShopItemId }
   | { t: 'acceptOffer' }
   | { t: 'scoutNews' }

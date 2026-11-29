@@ -31,20 +31,6 @@
 .town-day {
   margin-left: auto;
 }
-.town-scroll {
-  overflow-x: auto;
-  border-radius: 16px;
-  scrollbar-width: thin;
-}
-.town-map {
-  position: relative;
-  width: max(100%, 560px);
-  border-radius: 16px;
-  overflow: hidden;
-  background: #cfe7b5;
-  background-size: cover;
-  background-position: center;
-}
 .town-layer {
   position: absolute;
   inset: 0;
@@ -109,7 +95,7 @@
 }
 .town-patrol {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(calc(1 / var(--z, 1)));
   font-size: 1.05rem;
   filter: drop-shadow(0 0 3px #fff);
   pointer-events: none;
@@ -117,7 +103,7 @@
 .town-pin {
   position: absolute;
   z-index: 2;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(calc(1 / var(--z, 1)));
   display: grid;
   justify-items: center;
   gap: 1px;
@@ -163,7 +149,7 @@
 }
 .town-pin.is-picked .town-pin-icon {
   background: #ff9f43;
-  transform: scale(1.12);
+  box-shadow: 0 0 0 3px #ff9f43;
 }
 .town-pin.is-closed .town-pin-icon {
   filter: grayscale(0.8);
@@ -172,7 +158,8 @@
 .town-walker {
   position: absolute;
   z-index: 3;
-  transform: translate(-50%, -95%);
+  transform: translate(-50%, -95%) scale(calc(1 / var(--z, 1)));
+  transform-origin: 50% 95%;
   transition-property: left, top;
   transition-timing-function: linear;
   pointer-events: none;
@@ -300,14 +287,9 @@
 @media (prefers-reduced-motion: reduce) {
   .town-walker,
   .town-walker.is-walking > *,
-  .town-route,
-  .town-pin.is-picked .town-pin-icon {
+  .town-route {
     transition: none;
     animation: none;
-    transform: none;
-  }
-  .town-walker {
-    transform: translate(-50%, -95%);
   }
 }
 
@@ -319,4 +301,188 @@
   place-items: center;
   width: 22px;
   vertical-align: middle;
+}
+
+/* ภาพรวมทั้งเมืองบนมือถือ แตะเพื่อซูมเข้าย่าน */
+.town-view {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #cfe7b5;
+  container-type: inline-size;
+  container-name: town;
+}
+.town-map {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 320ms ease;
+  background-size: 100% 100%;
+  background-position: center;
+}
+.town-zone {
+  pointer-events: none;
+}
+.town-map.is-overview .town-zone {
+  pointer-events: all;
+  cursor: zoom-in;
+}
+.town-pin-icon .town-icon-img {
+  width: 26px;
+  height: 26px;
+}
+@container town (max-width: 560px) {
+  .town-map.is-overview .town-pin {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .town-map.is-overview .town-pin-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 0.95rem;
+  }
+  .town-map.is-overview .town-pin-label {
+    display: none;
+  }
+  .town-map.is-overview .town-pin.is-here .town-pin-label,
+  .town-map.is-overview .town-pin.is-picked .town-pin-label {
+    display: block;
+  }
+}
+.town-view-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+}
+.town-view-tools button {
+  min-height: 36px;
+  border: 2px solid #1e2547;
+  border-radius: 999px;
+  background: #fff6e3;
+  padding: 0 10px;
+  color: #1e2547;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 2px 0 #1e2547;
+}
+.town-view-hint {
+  margin: 4px 2px 0;
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+.town-walker.has-art > img {
+  width: auto;
+  height: 46px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 0 rgb(30 37 71 / 0.6));
+}
+.town-panel-close {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #1e2547;
+  font-size: 1.1rem;
+}
+.town-note {
+  margin: 0;
+  border-radius: 10px;
+  background: #f3e6c8;
+  padding: 6px 8px;
+  font-size: 0.8rem;
+}
+.town-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.town-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid #1e2547;
+  border-radius: 12px;
+  background: #fff;
+  padding: 6px 8px;
+}
+.town-row.is-blocked {
+  opacity: 0.62;
+}
+.town-row-icon {
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+}
+.town-row-text {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+  line-height: 1.3;
+}
+.town-row-text small {
+  font-size: 0.72rem;
+}
+.town-row-time {
+  font-weight: 700;
+}
+.town-row-text em {
+  color: #b3261e;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+}
+.town-row-actions {
+  display: grid;
+  gap: 4px;
+  justify-items: stretch;
+}
+.town-row-go {
+  min-height: 44px;
+  max-width: 116px;
+  border: 2px solid #1e2547;
+  border-radius: 12px;
+  background: #ff7eb6;
+  padding: 2px 8px;
+  color: #1e2547;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: 0 2px 0 #1e2547;
+}
+.town-row-go:disabled {
+  background: #e7e1d3;
+  box-shadow: none;
+}
+.town-row-extra {
+  min-height: 32px;
+  max-width: 116px;
+  border: 0;
+  background: none;
+  color: #1e2547;
+  font-size: 0.68rem;
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: reduce) {
+  .town-map {
+    transition: none;
+  }
+}
+
+/* เมือง: แผงสถานที่เป็นปุ่มหลักแล้ว แถบเริ่มงานของหน้าวางแผนไม่ต้องลอยทับจอ */
+.planner-actions.is-town {
+  position: static;
+  margin-top: 12px;
+  border: 0;
+  background: none;
+  padding: 0;
 }
