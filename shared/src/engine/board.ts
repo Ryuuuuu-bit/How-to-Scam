@@ -67,13 +67,20 @@ export const boardRoads: readonly { a: BoardNode; b: BoardNode; kind: RoadKind }
   { a: 'a1', b: 'd3', kind: 'bts' },
 ];
 
-/** ย่านของเมือง (ป้ายบนกระดาน และให้วาดบรรยากาศแต่ละย่าน) */
+/** ย่านของเมือง (ป้ายบนกระดาน ขอบโซน และให้วาดบรรยากาศแต่ละย่าน)
+ *  zone = กรอบของย่าน (% ของกระดาน) ตึกทุกหลังของย่านต้องอยู่ในกรอบนี้ */
 export const boardDistricts = [
-  { id: 'civic', label: 'ย่านราชการ', x: 50, y: 2 },
-  { id: 'towers', label: 'ย่านตึกสูง', x: 50, y: 28 },
-  { id: 'park', label: 'สวนกลางเมือง', x: 50, y: 45 },
-  { id: 'market', label: 'ย่านตลาดและโกดัง', x: 50, y: 64.5 },
-  { id: 'canal', label: 'ริมคลอง', x: 50, y: 81.5 },
+  { id: 'civic', label: 'ย่านราชการ', x: 50, y: 2, zone: { x: 1, y: 0.8, w: 98, h: 25.2 } },
+  { id: 'towers', label: 'ย่านตึกสูง', x: 50, y: 28, zone: { x: 1, y: 26.6, w: 98, h: 15.4 } },
+  { id: 'park', label: 'สวนกลางเมือง', x: 50, y: 45, zone: { x: 1, y: 42.6, w: 98, h: 20.6 } },
+  {
+    id: 'market',
+    label: 'ย่านตลาดและโกดัง',
+    x: 50,
+    y: 64.8,
+    zone: { x: 1, y: 63.8, w: 98, h: 16.4 },
+  },
+  { id: 'canal', label: 'ริมคลอง', x: 50, y: 81.8, zone: { x: 1, y: 80.8, w: 98, h: 18.4 } },
 ] as const;
 export type DistrictId = (typeof boardDistricts)[number]['id'];
 

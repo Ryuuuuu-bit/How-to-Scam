@@ -2,6 +2,7 @@
 import { content } from '../data';
 import {
   boardClock,
+  boardDistricts,
   boardNodes,
   boardRoads,
   boardRoute,
@@ -37,6 +38,24 @@ describe('soi board', () => {
     expect(ride.bts).toBe(true);
     expect(ride.minutes).toBeLessThan(40);
     expect(boardRoute(content, 'home', 'market').bts).toBe(false);
+  });
+
+  it('puts every building inside its own district zone and zones never overlap', () => {
+    const zoneOf = (id: string) => boardDistricts.find((d) => d.id === id)?.zone;
+    for (const s of spots) {
+      const z = zoneOf(s.district);
+      expect(z, s.id).toBeTruthy();
+      if (!z) continue;
+      expect(s.x > z.x && s.x < z.x + z.w && s.y > z.y && s.y < z.y + z.h, s.id).toBe(true);
+    }
+    for (const d of boardDistricts) {
+      const z = d.zone;
+      expect(z.x >= 0 && z.y >= 0 && z.x + z.w <= 100 && z.y + z.h <= 100, d.id).toBe(true);
+      expect(d.y > z.y && d.y < z.y + z.h, d.id + ' label').toBe(true);
+      for (const e of boardDistricts)
+        if (e !== d)
+          expect(z.y + z.h <= e.zone.y || e.zone.y + e.zone.h <= z.y, d.id + '/' + e.id).toBe(true);
+    }
   });
 
   it('gives every daily job its own building plus home, bank, market and police', () => {

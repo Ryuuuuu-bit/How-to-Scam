@@ -321,3 +321,55 @@
 .soi-board .soi-spot.is-big .soi-spot-label {
   max-width: 74px;
 }
+
+/* ขอบโซนของแต่ละย่าน: สีประจำย่าน กรอบหนา พื้นโปร่งจาง ป้ายชื่อเป็นแถบสีเดียวกัน */
+.soi-zones {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.soi-zone {
+  --zone: #ffd36b;
+  fill: var(--zone);
+  fill-opacity: 0.1;
+  stroke: var(--zone);
+  stroke-width: 2.5px;
+  stroke-opacity: 0.85;
+  stroke-dasharray: 7 4;
+  vector-effect: non-scaling-stroke;
+}
+.soi-zone.is-outline {
+  fill-opacity: 0;
+}
+.soi-zone.is-civic,
+.soi-district.is-civic {
+  --zone: #ffd36b;
+}
+.soi-zone.is-towers,
+.soi-district.is-towers {
+  --zone: #b79cff;
+}
+.soi-zone.is-park,
+.soi-district.is-park {
+  --zone: #6fdc8c;
+}
+.soi-zone.is-market,
+.soi-district.is-market {
+  --zone: #ffa24c;
+}
+.soi-zone.is-canal,
+.soi-district.is-canal {
+  --zone: #5fd0ec;
+}
+.soi-board .soi-district {
+  z-index: 1;
+  border: 2px solid #1e2547;
+  border-radius: 999px;
+  background: var(--zone, #ffd36b);
+  padding: 0 8px;
+  color: #1e2547;
+  opacity: 1;
+  line-height: 1.5;
+}

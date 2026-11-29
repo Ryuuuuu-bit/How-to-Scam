@@ -160,6 +160,25 @@ export function SoiBoard({
         style={{ aspectRatio: BOARD_ASPECT, ...(map ? { backgroundImage: `url(${map})` } : {}) }}
         data-has-map={map ? 'yes' : 'no'}
       >
+        <svg
+          className="soi-zones"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {boardDistricts.map((d) => (
+            <rect
+              key={d.id}
+              className={`soi-zone is-${d.id} ${map ? 'is-outline' : ''}`}
+              x={d.zone.x}
+              y={d.zone.y}
+              width={d.zone.w}
+              height={d.zone.h}
+              rx="2.4"
+              ry="1.6"
+            />
+          ))}
+        </svg>
         {!map && (
           <svg
             className="soi-streets"
@@ -184,7 +203,11 @@ export function SoiBoard({
         )}
         {!map &&
           boardDistricts.map((d) => (
-            <span key={d.id} className="soi-district" style={{ left: `${d.x}%`, top: `${d.y}%` }}>
+            <span
+              key={d.id}
+              className={`soi-district is-${d.id}`}
+              style={{ left: `${d.x}%`, top: `${d.y}%` }}
+            >
               {d.label}
             </span>
           ))}
