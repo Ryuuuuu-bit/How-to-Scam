@@ -310,3 +310,13 @@
     transform: translate(-50%, -95%);
   }
 }
+
+.town-icon-img {
+  object-fit: contain;
+}
+.town-act-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  vertical-align: middle;
+}

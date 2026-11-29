@@ -40,6 +40,29 @@ export const placeIcon: Record<TownPlaceId, string> = {
   server: '🖥️',
 };
 
+/** ไอคอนของเมือง: ใช้ภาพ place--<id> / act--<id> / misc--patrol ถ้ามี ไม่งั้นใช้อีโมจิ */
+const actIcon: Record<string, string> = {
+  nap: '😴',
+  stroll: '🦆',
+  tipoff: '📞',
+  permit: '📄',
+  bribe: '💼',
+  campaign: '🗳️',
+  connection: '🪖',
+  study: '📚',
+  rent: '🖥️',
+  wash: '🪙',
+  shop: '🏮',
+};
+function TownIcon({ id, emoji, size }: { id: string; emoji: string; size: number }) {
+  const src = ART[id]?.src;
+  return src ? (
+    <img src={src} alt="" width={size} height={size} className="town-icon-img" draggable={false} />
+  ) : (
+    <>{emoji}</>
+  );
+}
+
 const MS_PER_LEG = 380;
 const reduceMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -207,7 +230,7 @@ export function TownBoard({
               title="ด่านตำรวจวันนี้"
               aria-hidden="true"
             >
-              🚓
+              <TownIcon id="misc:patrol" emoji="🚓" size={22} />
             </span>
           ))}
           {townPlaces.map((p) => {
@@ -223,7 +246,7 @@ export function TownBoard({
                 onClick={() => onPlace(p.id === place ? null : p.id)}
               >
                 <span className="town-pin-icon" aria-hidden="true">
-                  {placeIcon[p.id]}
+                  <TownIcon id={`place:${p.id}`} emoji={placeIcon[p.id]} size={30} />
                 </span>
                 <span className="town-pin-label">{p.label}</span>
               </button>
@@ -246,7 +269,7 @@ export function TownBoard({
       <div className="town-panel">
         <div className="town-panel-head">
           <span className="town-panel-icon" aria-hidden="true">
-            {placeIcon[show.id]}
+            <TownIcon id={`place:${show.id}`} emoji={placeIcon[show.id]} size={34} />
           </span>
           <div className="min-w-0 flex-1">
             <b>{show.label}</b>
@@ -324,7 +347,12 @@ export function TownBoard({
                       disabled={block !== null}
                       onClick={() => dispatch({ t: 'townAct', act: a.id })}
                     >
-                      <b>{a.label}</b>
+                      <b>
+                        <span className="town-act-icon" aria-hidden="true">
+                          <TownIcon id={`act:${a.id}`} emoji={actIcon[a.id] ?? '•'} size={22} />
+                        </span>{' '}
+                        {a.label}
+                      </b>
                       <small>
                         {a.minutes >= 60 ? `${a.minutes / 60} ชม.` : `${a.minutes} นาที`}
                         {cost ? ` · ฿${fmt(cost)}` : ''} · {a.effect}
