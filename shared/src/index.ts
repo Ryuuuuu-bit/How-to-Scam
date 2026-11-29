@@ -116,3 +116,4 @@ export {
   type TrapCard,
   type VictimCard,
 } from './engine/collection';
+export { boardSpots, boardRoute, boardSpotOf, boardClock, clockText, jobHours, fixedSpots, boardCols, boardRows, MINUTES_PER_BLOCK, type BoardSpot, type BoardRoute, type Point } from './engine/board';

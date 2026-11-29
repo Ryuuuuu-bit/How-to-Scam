@@ -1,0 +1,201 @@
+/* กระดานซอย: ธีมซอยไทยยามค่ำ (หมึกน้ำเงิน กระดาษครีม ส้มไฟตลาด เขียวป้ายร้าน) */
+.soi-board {
+  margin: 0 auto 12px;
+  border: 3px solid #1e2547;
+  border-radius: 22px;
+  background: #fff6e3;
+  padding: 8px;
+  box-shadow: 0 4px 0 #1e2547;
+  color: #1e2547;
+}
+.soi-board.is-planning {
+  max-width: 460px;
+}
+.soi-board.is-compact {
+  max-width: 300px;
+}
+.soi-board-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.soi-board-clock {
+  border: 2px solid #1e2547;
+  border-radius: 999px;
+  background: #ffd36b;
+  padding: 2px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.soi-board-map {
+  position: relative;
+  /* ไม่ให้กระดานสูงเกินครึ่งจอมือถือ */
+  width: min(100%, calc(56vh * 0.75));
+  margin: 0 auto;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #2d3a6d 0%, #1b2246 70%);
+  background-size: cover;
+  background-position: center;
+}
+.soi-road {
+  position: absolute;
+  background: #424b7d;
+  box-shadow: inset 0 0 0 2px #59639a;
+}
+.soi-road-h {
+  left: 4%;
+  right: 4%;
+  height: 5%;
+  transform: translateY(-50%);
+}
+.soi-road-v {
+  top: 4%;
+  bottom: 4%;
+  width: 6%;
+  transform: translateX(-50%);
+}
+.soi-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.soi-route polyline {
+  fill: none;
+  stroke: #ff9f43;
+  stroke-width: 1.4;
+  stroke-dasharray: 2 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: soi-route-march 0.8s linear infinite;
+}
+@keyframes soi-route-march {
+  to {
+    stroke-dashoffset: -3.5;
+  }
+}
+.soi-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff6e3;
+  cursor: default;
+}
+.soi-spot.is-job:not(:disabled) {
+  cursor: pointer;
+}
+.soi-spot.is-job:not(:disabled):hover,
+.soi-spot.is-job:not(:disabled):focus-visible {
+  border-color: #ffd36b;
+  background: rgb(255 211 107 / 0.18);
+  outline: none;
+}
+.soi-spot.is-picked {
+  border-color: #ff9f43;
+  background: rgb(255 159 67 / 0.28);
+}
+.soi-spot.is-here {
+  filter: drop-shadow(0 0 6px #ffd36b);
+}
+.soi-spot.is-locked {
+  opacity: 0.45;
+}
+.soi-spot-art {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+.is-compact .soi-spot-art {
+  width: 38px;
+  height: 38px;
+}
+.soi-spot-icon {
+  border: 2px solid #1e2547;
+  border-radius: 10px;
+  background: #fff6e3;
+}
+.soi-spot-emoji {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid #1e2547;
+  border-radius: 10px;
+  background: #3fae7a;
+  font-size: 1.25rem;
+}
+.soi-board .soi-spot-label {
+  color: #fff6e3;
+  font-weight: 600;
+  white-space: normal;
+  max-width: 64px;
+  border-radius: 6px;
+  background: rgb(30 37 71 / 0.85);
+  padding: 0 4px;
+  font-size: 0.6rem;
+  line-height: 1.25;
+  text-align: center;
+}
+.is-compact .soi-spot-label {
+  display: none;
+}
+.soi-spot-lock {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  font-size: 0.8rem;
+}
+.soi-walker {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -78%);
+  transition-property: left, top;
+  transition-timing-function: linear;
+  pointer-events: none;
+}
+.soi-walker img,
+.soi-walker > * {
+  width: 40px;
+  height: 40px;
+  border: 2px solid #1e2547;
+  border-radius: 50%;
+  background: #ffd36b;
+  object-fit: cover;
+}
+.soi-walker.is-walking > * {
+  animation: soi-walk-bob 0.32s ease-in-out infinite alternate;
+}
+@keyframes soi-walk-bob {
+  from {
+    transform: translateY(0) rotate(-6deg);
+  }
+  to {
+    transform: translateY(-5px) rotate(6deg);
+  }
+}
+.soi-board-hint {
+  margin: 6px 2px 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .soi-walker,
+  .soi-walker.is-walking > *,
+  .soi-route polyline {
+    transition: none;
+    animation: none;
+  }
+}

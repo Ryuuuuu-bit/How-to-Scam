@@ -1,0 +1,74 @@
+﻿import { describe, expect, it } from 'vitest';
+import { content } from '../data';
+import {
+  boardClock,
+  boardRoute,
+  boardSpotOf,
+  boardSpots,
+  clockText,
+  newGame,
+  step,
+  washSeed,
+  type Action,
+  type GameState,
+} from '../src';
+import { botAction, soiAction } from './helpers';
+
+describe('soi board', () => {
+  const spots = boardSpots(content);
+
+  it('gives every daily job its own building plus home, bank, market and police', () => {
+    for (const m of content.methods)
+      expect(spots.filter((s) => s.methodId === m.id)).toHaveLength(1);
+    for (const id of ['home', 'bank', 'market', 'police'])
+      expect(spots.some((s) => s.id === id)).toBe(true);
+    const places = new Set(spots.map((s) => `${s.x},${s.y}`));
+    expect(places.size).toBe(spots.length);
+    for (const s of spots) {
+      expect(s.x).toBeGreaterThanOrEqual(0);
+      expect(s.x).toBeLessThanOrEqual(100);
+      expect(s.y).toBeGreaterThanOrEqual(0);
+      expect(s.y).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('walks along streets between any two buildings, one block at a time', () => {
+    for (const a of spots)
+      for (const b of spots) {
+        const r = boardRoute(content, a.id, b.id);
+        if (a.id === b.id) {
+          expect(r.minutes).toBe(0);
+          continue;
+        }
+        expect(r.points[0]).toEqual({ x: a.x, y: a.y });
+        expect(r.points.at(-1)).toEqual({ x: b.x, y: b.y });
+        // ระหว่างแยกเดินเป็นเส้นตรงแนวนอนหรือแนวตั้งเท่านั้น
+        for (let i = 1; i < r.points.length - 2; i++) {
+          const p = r.points[i];
+          const q = r.points[i + 1];
+          expect(p && q && (p.x === q.x || p.y === q.y)).toBe(true);
+        }
+        expect(r.minutes).toBeGreaterThan(0);
+        expect(r.blocks).toBeLessThanOrEqual(4);
+      }
+  });
+
+  it('puts the walker at home, the job, the bank, the market and home again through a real day', () => {
+    let s: GameState = newGame(washSeed(30, 'board'), 'ex_insurance', content);
+    const seen: string[] = [];
+    let last = '';
+    for (let i = 0; i < 40 && s.day < 3; i++) {
+      const at = boardSpotOf(s);
+      if (at !== last) seen.push(at);
+      last = at;
+      const a: Action =
+        soiAction(s) ??
+        (s.phase === 'plan' ? { t: 'choosePlan', methodId: 'fake_shop' } : botAction(s));
+      s = step(s, a, content);
+    }
+    expect(seen.slice(0, 2)).toEqual(['home', 'fake_shop']);
+    expect(seen).toContain('market');
+    expect(seen).toContain('home');
+    expect(clockText(boardClock(content, s))).toMatch(/^\d\d:\d\d$/);
+  });
+});

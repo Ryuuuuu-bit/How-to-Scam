@@ -21,6 +21,7 @@ import { usePlayerPortrait } from '../game/usePlayerPortrait';
 import { MemeSticker } from '../components/MemeSticker';
 import { reactionMeme } from '../game/memes';
 import { RewindButton } from '../components/RiskExtras';
+import { SoiBoard } from '../components/SoiBoard';
 
 export function PlayScreen({
   state,
@@ -36,6 +37,8 @@ export function PlayScreen({
   onRewind?: () => void;
 }) {
   const portrait = usePlayerPortrait(state.characterId);
+  /** งานที่เลือกบนกระดานซอย ใช้ร่วมกับหน้าวางแผน */
+  const [boardPick, setBoardPick] = useState<string | null>(null);
   const [dismissedTick, setDismissedTick] = useState<number>();
   const [beforeDecision, setBeforeDecision] = useState<{ cash: number; actionCount: number }>();
   const results = state.lastResults.filter(result =>
@@ -158,12 +161,15 @@ export function PlayScreen({
             </ul>
           )}
         </div>
+        {state.phase !== 'ended' && !(state.phase === 'escape' && (state.escape?.step === 'custody' || state.escape?.step === 'qte')) && (
+          <SoiBoard state={state} portrait={portrait} selected={boardPick} onPick={setBoardPick} />
+        )}
         {meme && !showResults && <MemeSticker meme={meme} />}
         {onRewind && (state.phase === 'escape' || state.phase === 'event' || state.phase === 'launder' || state.phase === 'shop') && (
           <div className="mb-3 flex justify-end"><RewindButton state={state} actions={actions} onRewind={onRewind} /></div>
         )}
         <div key={phaseKey}>
-          {state.phase === 'plan' && <DayPlanner {...props} lastPlan={lastPlanFrom(actions)} />}
+          {state.phase === 'plan' && <DayPlanner {...props} lastPlan={lastPlanFrom(actions)} pick={boardPick} onPick={setBoardPick} />}
           {state.phase === 'invest' && <InvestPhase {...props} />}
           {state.phase === 'call' && <CallPhase {...props} />}
           {state.phase === 'event' && <EventPhase {...props} />}

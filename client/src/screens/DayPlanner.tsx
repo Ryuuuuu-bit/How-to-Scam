@@ -1,5 +1,5 @@
 import { homeOf, petOf } from '@hts/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { careerStatus, henchmanCap, soiBlocker } from '@hts/shared';
 import { SoiDecision } from '../components/SoiMap';
 import { CareerDesk, CareerDirectory, ReliefDesk } from '../components/CareerDesk';
@@ -107,15 +107,32 @@ export function DayPlanner({
   state,
   dispatch,
   lastPlan,
+  pick,
+  onPick,
 }: {
   state: GameState;
   dispatch: (a: Action) => void;
   lastPlan: LastPlan | null;
+  /** งานที่เลือกจากกระดานซอย */
+  pick?: string | null;
+  onPick?: (methodId: string | null) => void;
 }) {
   const [methodId, setMethodId] = useState<string | null>(
     lastPlan?.methodId && !methodBlockFor(state, lastPlan.methodId) ? lastPlan.methodId : null,
   );
   const [cart, setCart] = useState<Record<string, number>>({});
+  // กระดานซอยกับรายการงานเลือกงานเดียวกัน: ส่งงานที่เลือกขึ้นไปให้กระดาน และรับงานที่แตะจากกระดาน
+  useEffect(() => {
+    onPick?.(methodId);
+  }, [methodId]);
+  useEffect(() => {
+    if (!pick || pick === methodId || methodBlockFor(state, pick)) return;
+    setMethodId(pick);
+    setCart((current) => Object.fromEntries(Object.entries(current).filter(([id]) => {
+      const it = content.shopItems.find((item) => item.id === id);
+      return it && (!it.methodId || it.methodId === pick);
+    })));
+  }, [pick]);
   const [rush, setRush] = useState(false);
   const risky = riskRules(state.seed);
   const restDrop = nextRestDecay(state, content) + homeOf(state).quietHeat;
