@@ -7,6 +7,7 @@ import {
   riskSeed,
   comebackSeed,
   washSeed,
+  townSeed,
   riskRules,
   restStreak,
   heatBonusPct,
@@ -23,7 +24,7 @@ import {
   unlockedMethods,
 } from '../shared/src';
 import type { Action, GameState } from '../shared/src';
-import { botAction, soiAction } from '../shared/test/helpers';
+import { botAction, soiAction, townBot, townWrap } from '../shared/test/helpers';
 
 type Style = 'greedy' | 'bold' | 'careful' | 'random';
 const legacy = process.env.RULES === 'legacy';
@@ -38,14 +39,17 @@ function bot(s: GameState, style: Style, r: () => number): Action {
   switch (s.phase) {
     case 'plan': {
       const stage = originStage(s);
-      if (stage === 'opening') return { t: 'replyOrigin', reply: style === 'careful' ? 'later' : 'help' };
+      if (stage === 'opening')
+        return { t: 'replyOrigin', reply: style === 'careful' ? 'later' : 'help' };
       if (stage === 'followup') return { t: 'readOrigin' };
       const soi = soiAction(s);
       if (soi) return soi;
-      const restAt = style === 'careful' ? 60 : style === 'greedy' ? 88 : style === 'bold' ? 76 : 75;
+      const restAt =
+        style === 'careful' ? 60 : style === 'greedy' ? 88 : style === 'bold' ? 76 : 75;
       if (s.heat > restAt) return { t: 'choosePlan', methodId: null };
       // สายเสี่ยงแบบมีแผน: พักแล้วหลบเงียบต่อจน Heat ลงต่ำ ค่อยกลับมาลุย
-      if (style === 'bold' && restStreak(s) > 0 && s.heat > 35) return { t: 'choosePlan', methodId: null };
+      if (style === 'bold' && restStreak(s) > 0 && s.heat > 35)
+        return { t: 'choosePlan', methodId: null };
       if (style === 'careful' && s.day >= s.maxDays - 2 && s.cleanCash > 0) return { t: 'retire' };
       let opts = unlockedMethods(s, content).filter((m) => m.cost <= money * 0.8);
       if (opts.some((m) => m.id === 'ponzi') && ponziCrashPct(s, content) > 30) {
@@ -62,7 +66,10 @@ function bot(s: GameState, style: Style, r: () => number): Action {
       const rushAt = style === 'greedy' ? 75 : style === 'random' ? (r() < 0.3 ? 60 : -1) : -1;
       // สายเสี่ยงแบบมีแผน: รับงานด่วนเมื่อ Heat สูงสุดที่คาดไว้ยังไม่ทะลุเส้น (เหมือนคนดูตัวเลขบนจอ)
       const worstRushHeat =
-        s.heat + pick.heat[1] * content.config.risk.rushHeatMul * (1 + heatBonusPct(s, content, pick.id) / 100);
+        s.heat +
+        pick.heat[1] *
+          content.config.risk.rushHeatMul *
+          (1 + heatBonusPct(s, content, pick.id) / 100);
       const rush = riskRules(s.seed) && (style === 'bold' ? worstRushHeat <= 82 : s.heat <= rushAt);
       return { t: 'choosePlan', methodId: pick.id, ...(rush && { rush: true as const }) };
     }
@@ -133,7 +140,10 @@ function bot(s: GameState, style: Style, r: () => number): Action {
       if (e.step === 'event') return { t: 'escapeEvent', choiceIdx: 1 };
       if (e.step === 'bribe') return { t: 'escapeBribe', pay: false };
       if (e.step === 'custody') {
-        const tryDream = !s.flags.includes('dream_escape') && !s.flags.includes('surrendered') && style !== 'greedy';
+        const tryDream =
+          !s.flags.includes('dream_escape') &&
+          !s.flags.includes('surrendered') &&
+          style !== 'greedy';
         return { t: 'custodyVerdict', answer: tryDream ? dreamSequence(s) : null };
       }
       return { t: 'escapeQte', hits: 3, custody: true };
@@ -156,17 +166,31 @@ const methodUse: Record<string, number> = {};
 for (let i = 0; i < runs; i++) {
   const ch = content.characters[i % content.characters.length] ?? content.characters[0];
   const style = styles[Math.floor(i / content.characters.length) % styles.length] ?? 'random';
-  const days = durations[Math.floor(i / (content.characters.length * styles.length)) % durations.length] ?? durations[0];
+  const days =
+    durations[Math.floor(i / (content.characters.length * styles.length)) % durations.length] ??
+    durations[0];
   if (!ch) break;
   const r = lcg(i * 7919 + 1);
-  const seedOf = legacy ? campaignSeed : process.env.RULES === 'risk' ? riskSeed : process.env.RULES === 'back' ? comebackSeed : washSeed;
+  const seedOf = legacy
+    ? campaignSeed
+    : process.env.RULES === 'risk'
+      ? riskSeed
+      : process.env.RULES === 'back'
+        ? comebackSeed
+        : process.env.RULES === 'wash'
+          ? washSeed
+          : townSeed;
   let s = newGame(seedOf(days, 'sim-' + i), ch.id, content);
   for (let k = 0; k < 5000 && s.phase !== 'ended'; k++) {
     try {
-      s = step(s, bot(s, style, r), content);
+      s = step(
+        s,
+        townWrap(s, (x) => bot(x, style, r), style),
+        content,
+      );
     } catch {
       // บอทนิสัยต่างๆ ยังไม่รู้จักทุกขั้นของรุ่นใหม่ ให้บอทในเทสต์ตอบแทน
-      s = step(s, botAction(s), content);
+      s = step(s, s.town ? townBot(s) : botAction(s), content);
     }
   }
   if (!s.end) throw Error(`Run ${i} did not finish (day ${s.day}, ${s.phase})`);
@@ -204,8 +228,15 @@ for (const [k, v] of Object.entries(rows)) {
   g.caught += v.caught;
 }
 const p75 = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length * 0.75)] ?? 0;
-console.log(`\n${legacy ? 'LEGACY rules' : 'risk rules (1.1)'} - by style/days`);
-console.log('style/days'.padEnd(14), 'n'.padStart(4), 'medScore'.padStart(10), 'p75Score'.padStart(10), 'meanScore'.padStart(10), 'caught%'.padStart(8));
+console.log(`\nrules: ${process.env.RULES ?? 'town (2.0)'} - by style/days`);
+console.log(
+  'style/days'.padEnd(14),
+  'n'.padStart(4),
+  'medScore'.padStart(10),
+  'p75Score'.padStart(10),
+  'meanScore'.padStart(10),
+  'caught%'.padStart(8),
+);
 for (const [k, v] of Object.entries(byStyle).sort())
   console.log(
     k.padEnd(14),

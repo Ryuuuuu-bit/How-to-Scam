@@ -10,6 +10,29 @@ export interface ResultLine {
   art?: string;
 }
 
+/** ผลจากการเดินในเมืองคลองแสง */
+const townLines: Record<string, string> = {
+  patrol: '🚓 ด่านตำรวจจำหน้าคุณได้',
+  nap: '😴 งีบพักที่บ้าน ใจเย็นลง',
+  stroll: '🌳 เดินเล่นรอบบึง ใจเย็นลง',
+  tipoff: '📞 แจ้งเบาะแสแก๊งอื่น ตำรวจหันไปมองทางนั้น',
+  permit: '📄 ได้ใบอนุญาตจริง งานวันนี้ Heat ลดลง',
+  permitDenied: '📄 ช่องซื่อตรงเปิดแฟ้มคุณ แล้วส่งเรื่องให้สารวัตร',
+  bribe: '💼 ซองถึงมือ เรื่องเงียบลง แต่คุณติดสายเขาแล้ว',
+  elected: '🗳️ ได้รับเลือกตั้ง! งบโครงการจะไหลเข้าทุกคืน',
+  lostElection: '🗳️ แพ้เลือกตั้ง ค่าหาเสียงหายหมด แต่คนในเขตรู้จักคุณมากขึ้น',
+  connection: '🪖 เส้นสายในค่ายเคลียร์เรื่องให้',
+  study: '🎓 เรียนจบคอร์ส ฝีมือเพิ่ม',
+  informant: '🎓 รุ่นพี่ในห้องเป็นสายตำรวจ!',
+  rent: '🖥️ เช่าแร็กแล้ว เว็บพนันเปิด 7 วัน',
+  server: '🖥️ เว็บพนันทำเงินเมื่อคืน',
+  serverRaid: '🖥️ ตำรวจบุกห้องเซิร์ฟเวอร์ ยึดเครื่องหมด',
+  seat: '🗳️ งบโครงการเข้ากระเป๋า',
+  scandal: '🗳️ ข่าวฉาวหลุด! เสียเก้าอี้ผู้แทน',
+  ties: '💼 ข้าราชการที่รับซองโดนสอบ ลากชื่อคุณไปด้วย',
+  rough: '🛏️ นอนข้างทาง พรุ่งนี้เริ่มสาย',
+};
+
 /** แปลงผลจาก engine เป็นข้อความสำหรับแสดงบนจอ */
 export function describeResult(r: LastResult, s: GameState): ResultLine | null {
   switch (r.kind) {
@@ -18,7 +41,10 @@ export function describeResult(r: LastResult, s: GameState): ResultLine | null {
       const heat = r.heat ?? 0;
       return {
         tone: income > 0 ? 'good' : 'bad',
-        title: income > 0 ? `${r.cleanCash ? t('hud.clean') : t('result.income')} +฿${fmt(income)}` : t('result.noIncome'),
+        title:
+          income > 0
+            ? `${r.cleanCash ? t('hud.clean') : t('result.income')} +฿${fmt(income)}`
+            : t('result.noIncome'),
         ...(heat > 0 ? { body: `${t('result.heatUp')} +${heat}` } : {}),
         art: income > 0 ? (r.cleanCash ? 'icon:clean' : 'icon:dirty') : 'icon:rest',
       };
@@ -30,7 +56,7 @@ export function describeResult(r: LastResult, s: GameState): ResultLine | null {
       return {
         tone: r.success ? 'good' : 'bad',
         title: r.success ? t('result.callSuccess') : t('result.callFail'),
-          body: `ปลายสายคือ${name ? lt(name) : 'ผู้รับสาย'} · คุณพูดว่า “${pitch ? lt(pitch.text) : ''}”`,
+        body: `ปลายสายคือ${name ? lt(name) : 'ผู้รับสาย'} · คุณพูดว่า “${pitch ? lt(pitch.text) : ''}”`,
         art: `victim:${victimId}`,
       };
     }
@@ -65,6 +91,18 @@ export function describeResult(r: LastResult, s: GameState): ResultLine | null {
         title: r.success ? t('result.launderSuccess') : t('result.launderFail'),
         body: lt(r.success ? card.successText : card.failText),
         art: `card:${card.id}`,
+      };
+    }
+    case 'town': {
+      const line = townLines[r.textKey ?? ''];
+      if (!line) return null;
+      const parts: string[] = [];
+      if (r.dirtyCash) parts.push(`${t('hud.dirty')} +฿${fmt(r.dirtyCash)}`);
+      if (r.heat) parts.push(`Heat ${r.heat > 0 ? '+' : ''}${r.heat}`);
+      return {
+        tone: r.success === false ? 'bad' : 'good',
+        title: line,
+        ...(parts.length ? { body: parts.join(' · ') } : {}),
       };
     }
     case 'romanceFled':
@@ -140,13 +178,21 @@ export function describeResult(r: LastResult, s: GameState): ResultLine | null {
           };
     case 'evidence': {
       const info = evidenceInfo[(r.textKey ?? 'shift') as keyof typeof evidenceInfo];
-      return { tone: 'bad', title: `สารวัตรปักหมุดใหม่: ${info.name}`, body: info.note, art: 'icon:police' };
+      return {
+        tone: 'bad',
+        title: `สารวัตรปักหมุดใหม่: ${info.name}`,
+        body: info.note,
+        art: 'icon:police',
+      };
     }
     case 'raid':
-      if (r.textKey === 'decoy') return {
-        tone: 'good', title: 'สารวัตรตามเบาะแสปลอมไปโกดังร้าง',
-        body: 'ทีมบุกค้นเจอแต่แมวกับลังเปล่า ข่าวเย็นนี้ทั้งซอยหัวเราะกันทั้งคืน · ชื่อเสียง +2', art: 'icon:police',
-      };
+      if (r.textKey === 'decoy')
+        return {
+          tone: 'good',
+          title: 'สารวัตรตามเบาะแสปลอมไปโกดังร้าง',
+          body: 'ทีมบุกค้นเจอแต่แมวกับลังเปล่า ข่าวเย็นนี้ทั้งซอยหัวเราะกันทั้งคืน · ชื่อเสียง +2',
+          art: 'icon:police',
+        };
       return {
         tone: 'bad',
         title: r.textKey === 'warned' ? 'สารวัตรบุกค้น แต่เจ๊หมวยส่งข่าวทัน' : 'สารวัตรหมูกระทะบุกค้นกลางดึก',
@@ -156,34 +202,57 @@ export function describeResult(r: LastResult, s: GameState): ResultLine | null {
     case 'caseMove':
       return {
         tone: 'good',
-        title: r.textKey === 'burn' ? 'หลักฐานชิ้นนั้นหายไปจากบอร์ด' : r.textKey === 'decoy' ? 'วางเบาะแสปลอมไว้แล้ว' : 'ป้อนข่าวแก๊งคู่แข่งให้สารวัตร',
-        body: r.textKey === 'burn' ? 'แต่การเคลื่อนไหวแบบนี้ทำให้ Heat ขึ้น 2' : r.textKey === 'decoy' ? 'ครั้งหน้าที่สารวัตรบุก เขาจะไปผิดที่' : 'สารวัตรไล่จับคนอื่นไปก่อน แต่ใจคุณหนักขึ้นนิดหน่อย',
+        title:
+          r.textKey === 'burn'
+            ? 'หลักฐานชิ้นนั้นหายไปจากบอร์ด'
+            : r.textKey === 'decoy'
+              ? 'วางเบาะแสปลอมไว้แล้ว'
+              : 'ป้อนข่าวแก๊งคู่แข่งให้สารวัตร',
+        body:
+          r.textKey === 'burn'
+            ? 'แต่การเคลื่อนไหวแบบนี้ทำให้ Heat ขึ้น 2'
+            : r.textKey === 'decoy'
+              ? 'ครั้งหน้าที่สารวัตรบุก เขาจะไปผิดที่'
+              : 'สารวัตรไล่จับคนอื่นไปก่อน แต่ใจคุณหนักขึ้นนิดหน่อย',
         art: 'icon:sting',
       };
     case 'soiShaped': {
       const [place, form] = (r.textKey ?? '').split(':') as [PlaceId, PlaceForm];
       const f = places[place]?.forms[form];
-      return f ? { tone: 'good', title: `${places[place].name} กลายเป็น “${f.name}”`, body: f.news, art: 'icon:festival' } : null;
+      return f
+        ? {
+            tone: 'good',
+            title: `${places[place].name} กลายเป็น “${f.name}”`,
+            body: f.news,
+            art: 'icon:festival',
+          }
+        : null;
     }
     case 'soiMemory': {
       const [kind, npc] = (r.textKey ?? '').split(':') as [string, NpcId];
       const n = npcs[npc];
       if (!n) return null;
-      if (kind === 'ally') return { tone: 'good', title: `${n.name} อยู่ข้างคุณแล้ว`, body: n.ally, art: 'icon:fame' };
-      if (kind === 'foe') return { tone: 'bad', title: `${n.name} เริ่มพูดกับสารวัตร`, body: n.foe, art: 'icon:exposed' };
+      if (kind === 'ally')
+        return { tone: 'good', title: `${n.name} อยู่ข้างคุณแล้ว`, body: n.ally, art: 'icon:fame' };
+      if (kind === 'foe')
+        return { tone: 'bad', title: `${n.name} เริ่มพูดกับสารวัตร`, body: n.foe, art: 'icon:exposed' };
       return { tone: 'good', title: `ไปช่วย${n.name}มาแล้ว`, body: n.thanks, art: 'icon:fame' };
     }
     case 'escape':
-      if (r.textKey === 'dream_escape') return {
-        tone: 'good', title: 'จำถูกทั้งสามใบ! ส้มพากลับตลาดแล้ว',
-        body: 'เงินสกปรกถูกยึดไปแล้ว แต่คุณได้เล่นรอบนี้ต่อ ส่วนส้มขอค่าตัวเป็นปลาทู', art: 'char:orange_cat',
-      };
+      if (r.textKey === 'dream_escape')
+        return {
+          tone: 'good',
+          title: 'จำถูกทั้งสามใบ! ส้มพากลับตลาดแล้ว',
+          body: 'เงินสกปรกถูกยึดไปแล้ว แต่คุณได้เล่นรอบนี้ต่อ ส่วนส้มขอค่าตัวเป็นปลาทู',
+          art: 'char:orange_cat',
+        };
       return {
         tone: r.success ? 'good' : 'bad',
         title: r.success ? t('result.escapeOk') : t('result.escapeFail'),
-        ...(r.success && s.escapes === 1 && {
-          body: 'ข่าวด่วน: สายตรวจไปไม่ถึงปากซอย รถกับข้าวจอดขวางอยู่ พยานบอกว่าตำรวจลงจากรถแล้ว… ได้ไข่มาสิบฟอง',
-        }),
+        ...(r.success &&
+          s.escapes === 1 && {
+            body: 'ข่าวด่วน: สายตรวจไปไม่ถึงปากซอย รถกับข้าวจอดขวางอยู่ พยานบอกว่าตำรวจลงจากรถแล้ว… ได้ไข่มาสิบฟอง',
+          }),
         art: 'icon:police',
       };
   }

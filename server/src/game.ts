@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
   campaignSeed,
-  washSeed,
+  townSeed,
   runStats,
   seedWithApprentice,
   spendHeir,
@@ -50,14 +50,34 @@ export class HttpError extends Error {
 const id = z.string().min(1).max(64);
 /** รูปแบบ action ที่รับจาก client (ตรวจก่อนเอาไป replay) */
 export const actionSchema: z.ZodType<Action> = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('shapePlace'), place: z.enum(['market', 'temple', 'field', 'dorm', 'mookata']), form: z.enum(['patron', 'local', 'show']) }),
-  z.object({ t: z.literal('appointment'), npc: z.enum(['jae', 'uncle', 'coach', 'auntie', 'hia']) }),
-  z.object({ t: z.literal('caseMove'), kind: z.enum(['burn', 'decoy', 'tipoff']), evidenceId: z.number().int().min(1).max(10_000).optional() }),
+  z.object({
+    t: z.literal('shapePlace'),
+    place: z.enum(['market', 'temple', 'field', 'dorm', 'mookata']),
+    form: z.enum(['patron', 'local', 'show']),
+  }),
+  z.object({
+    t: z.literal('appointment'),
+    npc: z.enum(['jae', 'uncle', 'coach', 'auntie', 'hia']),
+  }),
+  z.object({
+    t: z.literal('caseMove'),
+    kind: z.enum(['burn', 'decoy', 'tipoff']),
+    evidenceId: z.number().int().min(1).max(10_000).optional(),
+  }),
   z.object({ t: z.literal('specialize'), methodId: id, branch: z.enum(['face', 'boss']) }),
   z.object({ t: z.literal('careerFinale'), methodId: id, choice: z.enum(['fee', 'credit']) }),
-  z.object({ t: z.literal('careerDecision'), methodId: id, choice: z.enum(['patron', 'local', 'talent']) }),
+  z.object({
+    t: z.literal('careerDecision'),
+    methodId: id,
+    choice: z.enum(['patron', 'local', 'talent']),
+  }),
   z.object({ t: z.literal('relief'), job: z.enum(['mascot', 'stage', 'advance', 'favor']) }),
-  z.object({ t: z.literal('choosePlan'), methodId: id.nullable(), opening: z.literal(true).optional(), rush: z.literal(true).optional() }),
+  z.object({
+    t: z.literal('choosePlan'),
+    methodId: id.nullable(),
+    opening: z.literal(true).optional(),
+    rush: z.literal(true).optional(),
+  }),
   z.object({ t: z.literal('replyOrigin'), reply: z.enum(['help', 'later']) }),
   z.object({ t: z.literal('readOrigin') }),
   z.object({ t: z.literal('invest'), itemId: id }),
@@ -75,12 +95,42 @@ export const actionSchema: z.ZodType<Action> = z.discriminatedUnion('t', [
   z.object({ t: z.literal('escapeRoute'), id: z.string().max(40) }),
   z.object({ t: z.literal('escapeEvent'), choiceIdx: z.number().int().min(0).max(5) }),
   z.object({ t: z.literal('escapeBribe'), pay: z.boolean() }),
-  z.object({ t: z.literal('escapeQte'), hits: z.number().int().min(0).max(20), custody: z.literal(true).optional() }),
+  z.object({
+    t: z.literal('escapeQte'),
+    hits: z.number().int().min(0).max(20),
+    custody: z.literal(true).optional(),
+  }),
   z.object({ t: z.literal('escapeSurrender'), custody: z.literal(true).optional() }),
-  z.object({ t: z.literal('custodyVerdict'), answer: z.array(z.number().int().min(0).max(2)).length(3).nullable() }),
+  z.object({
+    t: z.literal('custodyVerdict'),
+    answer: z.array(z.number().int().min(0).max(2)).length(3).nullable(),
+  }),
   z.object({ t: z.literal('callHangup') }),
   z.object({ t: z.literal('retire') }),
   z.object({ t: z.literal('rewindDay') }),
+  z.object({
+    t: z.literal('go'),
+    place: z.enum(['home', 'park', 'army', 'police', 'bts', 'civic', 'market', 'school', 'server']),
+    detour: z.literal(true).optional(),
+  }),
+  z.object({
+    t: z.literal('townAct'),
+    act: z.enum([
+      'nap',
+      'stroll',
+      'tipoff',
+      'permit',
+      'bribe',
+      'campaign',
+      'connection',
+      'study',
+      'rent',
+      'wash',
+      'shop',
+    ]),
+  }),
+  z.object({ t: z.literal('leaveShop') }),
+  z.object({ t: z.literal('sleep') }),
 ]) as z.ZodType<Action>;
 
 export const MAX_ACTIONS = 4_000;
@@ -96,7 +146,8 @@ export const RISK_RULES_FROM = '2026-12-01';
 export function newSeed(days: Duration = 30, now = new Date()): string {
   const nonce = randomBytes(16).toString('hex');
   // 1.2 (เหยื่อกลับมาหา) และ 1.3 (การ์ดฟอกเงินชุด 2) เริ่มพร้อม 1.1 ในซีซั่นเดียวกัน
-  return bangkokDate(now) >= RISK_RULES_FROM ? washSeed(days, nonce) : campaignSeed(days, nonce);
+  // 2.0 (เมืองคลองแสง) เปิดพร้อมซีซั่นใหม่เดียวกัน
+  return bangkokDate(now) >= RISK_RULES_FROM ? townSeed(days, nonce) : campaignSeed(days, nonce);
 }
 
 /** เริ่มรอบใหม่: server เป็นคนออก seed */
@@ -140,7 +191,7 @@ export async function startRun(
 /** seed ของ Daily Challenge: ทุกคนได้ seed เดียวกันในวันนั้น แต่เดาล่วงหน้าไม่ได้ */
 export function dailySeed(date: string, secret: string): string {
   const seed = createHmac('sha256', secret).update(`daily:${date}`).digest('hex').slice(0, 32);
-  if (date >= RISK_RULES_FROM) return washSeed(30, seed);
+  if (date >= RISK_RULES_FROM) return townSeed(30, seed);
   if (date >= '2026-11-26') return campaignSeed(30, seed);
   if (date >= '2026-11-25') return questSeedPrefix + seed;
   if (date >= '2026-11-24') return 'v3:soi:live:' + seed;
@@ -207,7 +258,10 @@ export async function submitRun(
   const run = await store.findRun(runId);
   if (!run || run.userId !== user.id) throw new HttpError(404, 'run_not_found');
   if (run.status !== 'started') throw new HttpError(409, 'run_already_submitted');
-  if (now.getTime() - run.createdAt.getTime() > RUN_TTL_MS * (run.mode === 'normal90' ? 3 : run.mode === 'normal60' ? 2 : 1)) {
+  if (
+    now.getTime() - run.createdAt.getTime() >
+    RUN_TTL_MS * (run.mode === 'normal90' ? 3 : run.mode === 'normal60' ? 2 : 1)
+  ) {
     await store.rejectRun(run.id, 'expired', 0);
     throw new HttpError(410, 'run_expired');
   }
@@ -233,7 +287,10 @@ export async function submitRun(
   }
 
   const season = seasonFor(now);
-  const mode = run.mode === 'daily' || run.mode === 'normal90' || run.mode === 'normal60' ? run.mode : 'normal';
+  const mode =
+    run.mode === 'daily' || run.mode === 'normal90' || run.mode === 'normal60'
+      ? run.mode
+      : 'normal';
   const titleId = titleFor(state, c);
   const had = await store.achievementsOf(user.id);
   const newAchievements = achievementsFor(
@@ -274,7 +331,9 @@ export async function submitRun(
     .filter((ch) => isCharacterUnlocked(ch, updated) && !before.includes(ch.id))
     .map((ch) => ch.id);
   const scope: Scope =
-    mode === 'daily' && run.dailyDate ? { dailyDate: run.dailyDate } : { seasonId: season.id, mode: mode === 'daily' ? 'normal' : mode };
+    mode === 'daily' && run.dailyDate
+      ? { dailyDate: run.dailyDate }
+      : { seasonId: season.id, mode: mode === 'daily' ? 'normal' : mode };
   const rank = await store.rankOf(scope, state.end.score);
   return {
     score: state.end.score,

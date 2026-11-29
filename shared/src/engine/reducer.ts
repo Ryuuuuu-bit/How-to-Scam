@@ -17,6 +17,7 @@ import {
   goToLaunder,
   invest,
   newsScout,
+  quietDay,
   rollNews,
   spend,
 } from './day';
@@ -34,8 +35,9 @@ import {
   escapeSurrender,
 } from './escape';
 import { HEAT_MAX } from './effects';
-import { launder, releaseWash } from './launder';
-import { acceptOffer, rollOffer } from './offers';
+import { dealLaunderOffer, launder, releaseWash } from './launder';
+import { newTown, townAct, townGo, townRules, townSleep, townStartJob } from './town';
+import { acceptOffer, rollOffer, tickMission } from './offers';
 import { getCharacter } from './lookup';
 import { hashSeed, Rng } from './rng';
 import { computeScore, pickDangerSigns, pickEnding } from './score';
@@ -95,6 +97,7 @@ export function newGame(seed: string, characterId: string, c: GameContent): Game
     s.soi = newSoi();
     s.case = newCase();
   }
+  if (townRules(seed)) s.town = newTown();
   if (reformOf(s)) {
     s.flags.push(reformFlag);
     s.karma += reformStartKarma;
@@ -252,6 +255,12 @@ export function step(prev: GameState, action: Action, c: GameContent): GameState
       expectPhase(s, 'plan');
       invariant(s.favorDay === undefined || s.day < s.favorDay, 'return the market favor first');
       invariant(soiBlocker(s) === null, 'the neighbourhood is waiting for you');
+      if (s.town) {
+        // เมืองคลองแสง: ต้องเดินไปถึงตึกของงาน และไม่มีวันพักแบบเดิม (นอนที่บ้านแทน)
+        invariant(action.methodId !== null, 'sleep at home to rest');
+        invariant(s.history.at(-1)?.day !== s.day, 'one job a day');
+        townStartJob(s, c, action.methodId);
+      }
       choosePlan(s, c, action.methodId, action.opening, action.rush === true);
       break;
     case 'invest':
@@ -283,7 +292,7 @@ export function step(prev: GameState, action: Action, c: GameContent): GameState
     case 'launder':
       expectPhase(s, 'launder');
       launder(s, c, rng, action.cardId);
-      s.phase = s.heat >= HEAT_MAX ? 'escape' : 'shop';
+      s.phase = s.heat >= HEAT_MAX ? 'escape' : s.town ? 'plan' : 'shop';
       break;
     case 'buy':
       expectPhase(s, 'shop');
@@ -299,6 +308,7 @@ export function step(prev: GameState, action: Action, c: GameContent): GameState
       break;
     case 'endDay':
       expectPhase(s, 'shop');
+      invariant(!s.town, 'sleep to end the day');
       if (endDay(s, c, rng)) finish(s, c, rng, 'survived');
       break;
     case 'escapeDisguise':
@@ -358,6 +368,41 @@ export function step(prev: GameState, action: Action, c: GameContent): GameState
       expectPhase(s, 'plan', 'shop');
       finish(s, c, rng, 'retired');
       break;
+    case 'go':
+      expectPhase(s, 'plan');
+      townGo(s, action.place, action.detour === true);
+      if (s.heat >= HEAT_MAX) s.phase = 'escape';
+      break;
+    case 'townAct': {
+      expectPhase(s, 'plan');
+      const next = townAct(s, action.act, rng);
+      if (s.heat >= HEAT_MAX) s.phase = 'escape';
+      else if (next === 'wash') {
+        dealLaunderOffer(s, c, rng);
+        s.phase = 'launder';
+      } else if (next === 'shop') s.phase = 'shop';
+      break;
+    }
+    case 'leaveShop':
+      expectPhase(s, 'shop');
+      invariant(s.town, 'not a town run');
+      s.phase = 'plan';
+      break;
+    case 'sleep': {
+      expectPhase(s, 'plan');
+      invariant(s.town, 'not a town run');
+      if (s.history.at(-1)?.day !== s.day) {
+        // ทั้งวันไม่ได้ทำงาน: เป็นวันพัก
+        invariant(soiBlocker(s) === null, 'the neighbourhood is waiting for you');
+        invariant(s.favorDay === undefined || s.day < s.favorDay, 'return the market favor first');
+        choosePlan(s, c, null);
+        tickMission(s, c, rng, null);
+        quietDay(s, c);
+      }
+      townSleep(s);
+      if (endDay(s, c, rng)) finish(s, c, rng, 'survived');
+      break;
+    }
     case 'rewindDay':
       invariant(false, 'rewindDay is handled by replay');
       break;

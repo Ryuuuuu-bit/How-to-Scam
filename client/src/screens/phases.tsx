@@ -223,20 +223,24 @@ function ItemRow({
   const it = content.shopItems.find((x) => x.id === itemId);
   if (!it) return null;
   const price = priceOf(state, content, it.id, it.price);
-  const reserved = state.phase === 'invest' ? content.methods.find(m => m.id === state.todayMethodId)?.cost ?? 0 : 0;
+  const reserved =
+    state.phase === 'invest'
+      ? (content.methods.find((m) => m.id === state.todayMethodId)?.cost ?? 0)
+      : 0;
   const offer = currentOffer(state, content);
   const banned = offer?.kind === 'twist' && offer.ban?.includes(it.id);
   const maxed =
     owned >= it.maxStack ||
-    (it.kind === 'henchman' &&
-      state.henchmen.length >= henchmanCap(state, content));
+    (it.kind === 'henchman' && state.henchmen.length >= henchmanCap(state, content));
   const only = it.methodId ? content.methods.find((m) => m.id === it.methodId) : undefined;
   return (
     <Panel className="flex items-center gap-3 p-3">
       <Art id={`shop:${it.id}`} size={44} className="shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="font-display font-semibold">{lt(it.name)}</div>
-        <div className="text-xs text-ink-soft">{it.kind === 'daily' ? itemEffect(it) : lt(it.desc)}</div>
+        <div className="text-xs text-ink-soft">
+          {it.kind === 'daily' ? itemEffect(it) : lt(it.desc)}
+        </div>
         <div className="mt-1 flex flex-wrap gap-1 text-xs font-semibold">
           <span>{t('invest.owned', { n: owned, max: it.maxStack })}</span>
           {only && (
@@ -376,17 +380,37 @@ const victimIllustrations: Record<string, string> = {
 export function EventPhase({ state, dispatch }: PhaseProps) {
   const ev = content.events.find((e) => e.id === state.pendingEvents[0]);
   if (!ev) return null;
-  const sketch = soiSketches.find(s => s.id === ev.id);
-  if (sketch) return <SoiSketchScene key={sketch.id} sketch={sketch} onFinish={choiceIdx => dispatch({ t: 'eventChoice', choiceIdx })} />;
-  if (ev.id === 'cat_keyboard') return <CatDesk choose={choiceIdx => dispatch({ t: 'eventChoice', choiceIdx })} />;
-  if (ev.id === 'counter_live') return <LiveCounter seller={state.characterId === 'live_seller'} onFinish={cat => dispatch({ t: 'eventChoice', choiceIdx: cat ? 1 : 0 })} />;
+  const sketch = soiSketches.find((s) => s.id === ev.id);
+  if (sketch)
+    return (
+      <SoiSketchScene
+        key={sketch.id}
+        sketch={sketch}
+        onFinish={(choiceIdx) => dispatch({ t: 'eventChoice', choiceIdx })}
+      />
+    );
+  if (ev.id === 'cat_keyboard')
+    return <CatDesk choose={(choiceIdx) => dispatch({ t: 'eventChoice', choiceIdx })} />;
+  if (ev.id === 'counter_live')
+    return (
+      <LiveCounter
+        seller={state.characterId === 'live_seller'}
+        onFinish={(cat) => dispatch({ t: 'eventChoice', choiceIdx: cat ? 1 : 0 })}
+      />
+    );
   const tones = ['pink', 'mint', 'grape'] as const;
   const victimAlt = victimIllustrations[ev.id];
   const victimImage = victimAlt ? sceneUrl(ev.id) : undefined;
   return (
     <>
-        <ScreenTitle title={ev.careerQuest ? 'เควสเสริมประจำอาชีพ' : t('phase.event')}
-          hint={ev.careerQuest ? `${content.characters.find(ch => ch.id === state.characterId)?.name.th ?? ''} · งานที่ ${ev.careerQuest.chapter}/3 · เลือกทำหรือข้ามได้` : ''} />
+      <ScreenTitle
+        title={ev.careerQuest ? 'เควสเสริมประจำอาชีพ' : t('phase.event')}
+        hint={
+          ev.careerQuest
+            ? `${content.characters.find((ch) => ch.id === state.characterId)?.name.th ?? ''} · งานที่ ${ev.careerQuest.chapter}/3 · เลือกทำหรือข้ามได้`
+            : ''
+        }
+      />
       <Panel tone="paper" className="anim-rise-in" key={ev.id}>
         {victimImage && (
           <img
@@ -397,13 +421,34 @@ export function EventPhase({ state, dispatch }: PhaseProps) {
             height={720}
           />
         )}
-        {ev.illustration && <figure className="mb-3">
-          <img className="block w-full rounded-xl border-2 border-ink" width={624} height={416}
-            src={sceneUrl(ev.illustration.scene)} alt={ev.illustration.alt} />
-          {ev.chainOnly && <figcaption className="mt-1 text-sm text-ink-soft">ภาพเปิดเรื่อง · {ev.illustration.title}</figcaption>}
-        </figure>}
+        {ev.illustration && (
+          <figure className="mb-3">
+            <img
+              className="block w-full rounded-xl border-2 border-ink"
+              width={624}
+              height={416}
+              src={sceneUrl(ev.illustration.scene)}
+              alt={ev.illustration.alt}
+            />
+            {ev.chainOnly && (
+              <figcaption className="mt-1 text-sm text-ink-soft">
+                ภาพเปิดเรื่อง · {ev.illustration.title}
+              </figcaption>
+            )}
+          </figure>
+        )}
         <div className="flex items-center gap-3">
-              <Art id={ev.careerQuest ? 'icon:news' : ev.id === 'cf_orange_cat' ? 'char:orange_cat' : `event:${ev.category}`} size={52} className="shrink-0" />
+          <Art
+            id={
+              ev.careerQuest
+                ? 'icon:news'
+                : ev.id === 'cf_orange_cat'
+                  ? 'char:orange_cat'
+                  : `event:${ev.category}`
+            }
+            size={52}
+            className="shrink-0"
+          />
           <h3 className="text-xl leading-snug font-semibold">{lt(ev.title)}</h3>
         </div>
         <p className="mt-2">{lt(ev.body)}</p>
@@ -482,18 +527,33 @@ export function LaunderPhase({ state, dispatch }: PhaseProps) {
                   {t('launder.success', { n: launderSuccessPct(state, content, c.id) })}
                 </Chip>
                 <Chip>{t('launder.loss', { n: c.lossPct })}</Chip>
-                <Chip className={c.heat < 0 ? 'text-clean' : 'text-danger'}>{c.heat < 0 ? `Heat ${c.heat}` : t('launder.heat', { n: c.heat })}</Chip>
+                <Chip className={c.heat < 0 ? 'text-clean' : 'text-danger'}>
+                  {c.heat < 0 ? `Heat ${c.heat}` : t('launder.heat', { n: c.heat })}
+                </Chip>
                 <Chip>{t('launder.capacity', { n: p.amount })}</Chip>
-                {c.style === 'drip' && <Chip className="text-clean">⏳ ทยอยเข้า {c.dripDays} วัน</Chip>}
+                {c.style === 'drip' && (
+                  <Chip className="text-clean">⏳ ทยอยเข้า {c.dripDays} วัน</Chip>
+                )}
                 {c.style === 'legit' && <Chip className="text-clean">✅ ทางสุจริต ผ่านแน่</Chip>}
                 {c.style === 'wild' && <Chip className="text-danger">🎲 เสี่ยงสุด ไม่หักค่าฟอก</Chip>}
                 {c.festival && <Chip>🏮 เฉพาะช่วงเทศกาล</Chip>}
-                {npc && <Chip className={allyHelps(state, c) ? 'text-clean' : ''}>{allyHelps(state, c) ? `🤝 ${npc.name} เป็นพวก +${content.config.launderAllyBonus}%` : `🤝 ถ้า${npc.name}เป็นพวก +${content.config.launderAllyBonus}%`}</Chip>}
+                {npc && (
+                  <Chip className={allyHelps(state, c) ? 'text-clean' : ''}>
+                    {allyHelps(state, c)
+                      ? `🤝 ${npc.name} เป็นพวก +${content.config.launderAllyBonus}%`
+                      : `🤝 ถ้า${npc.name}เป็นพวก +${content.config.launderAllyBonus}%`}
+                  </Chip>
+                )}
               </div>
               <p className="mt-2 text-sm">
                 ผ่าน: ได้เงินสะอาด <b className="text-clean">฿{fmt(p.clean)}</b>
                 {c.style === 'drip' && ` (วันละ ฿${fmt(p.perDay)})`}
-                {c.style !== 'legit' && <> · พัง: เสีย <b className="text-danger">฿{fmt(p.lost)}</b> และ Heat ×2</>}
+                {c.style !== 'legit' && (
+                  <>
+                    {' '}
+                    · พัง: เสีย <b className="text-danger">฿{fmt(p.lost)}</b> และ Heat ×2
+                  </>
+                )}
               </p>
             </button>
           );
@@ -505,7 +565,7 @@ export function LaunderPhase({ state, dispatch }: PhaseProps) {
         className="mt-4"
         onClick={() => dispatch({ t: 'launder', cardId: null })}
       >
-        {t('launder.skip')}
+        {state.town ? 'ไม่ฟอกวันนี้ กลับไปเดินในเมือง' : t('launder.skip')}
       </Button>
     </>
   );
@@ -519,7 +579,10 @@ export function ShopPhase({ state, dispatch }: PhaseProps) {
   const last = state.day >= state.maxDays;
   return (
     <>
-      <ScreenTitle title={t('phase.shop')} hint={state.soi ? 'คืนนี้ตลาดมืดเปิด เฮียโต้งมีดีล และห้องลับรอย้ายฐาน' : t('shop.hint')} />
+      <ScreenTitle
+        title={t('phase.shop')}
+        hint={state.soi ? 'คืนนี้ตลาดมืดเปิด เฮียโต้งมีดีล และห้องลับรอย้ายฐาน' : t('shop.hint')}
+      />
       {state.soi && <ShopV1 state={state} dispatch={dispatch} />}
       {state.soi && <h3 className="shop-classic-title">ของประจำร้านเดิม</h3>}
       <div className="flex flex-col gap-3">
@@ -535,9 +598,15 @@ export function ShopPhase({ state, dispatch }: PhaseProps) {
         ))}
       </div>
       <div className="mt-4 grid grid-cols-[1fr_auto] gap-3">
-        <Button tone="pink" onClick={() => dispatch({ t: 'endDay' })}>
-          {last ? t('shop.lastDay') : t('shop.endDay')}
-        </Button>
+        {state.town ? (
+          <Button tone="pink" onClick={() => dispatch({ t: 'leaveShop' })}>
+            ออกจากตลาดมืด เดินต่อในเมือง
+          </Button>
+        ) : (
+          <Button tone="pink" onClick={() => dispatch({ t: 'endDay' })}>
+            {last ? t('shop.lastDay') : t('shop.endDay')}
+          </Button>
+        )}
         <RetireButton dispatch={dispatch} />
       </div>
     </>

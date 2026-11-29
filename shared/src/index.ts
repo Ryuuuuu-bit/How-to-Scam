@@ -117,3 +117,5 @@ export {
   type VictimCard,
 } from './engine/collection';
 export { boardSpots, boardRoute, boardSpotOf, boardClock, clockText, jobHours, fixedSpots, landmarkSpots, boardNodes, boardRoads, boardDistricts, boardDecor, boardTraffic, BOARD_ASPECT, MINUTES_PER_BLOCK, type BoardNode, type RoadKind, type LandmarkId, type DecorKind, type BoardSpot, type BoardRoute, type Point } from './engine/board';
+export * from './engine/town';
+export { quietDay } from './engine/day';

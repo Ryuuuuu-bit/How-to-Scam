@@ -24,6 +24,11 @@ export function washSeed(days: Duration, nonce: string) {
   return campaignPrefix + days + ':v1:risk1:back1:wash1:' + nonce;
 }
 
+/** seed รุ่น 2.0: 1.3 + เมืองคลองแสง (engine/town.ts) */
+export function townSeed(days: Duration, nonce: string) {
+  return campaignPrefix + days + ':v1:risk1:back1:wash1:town1:' + nonce;
+}
+
 export function campaignDays(seed: string) {
   return durations.find(days => seed.startsWith(campaignPrefix + days + ':'));
 }

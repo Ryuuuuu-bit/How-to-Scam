@@ -139,12 +139,50 @@ export interface LastResult {
     | 'raid'
     | 'caseMove'
     | 'soiShaped'
-    | 'soiMemory';
+    | 'soiMemory'
+    | 'town';
   textKey?: string;
   dirtyCash?: number;
   cleanCash?: number;
   heat?: number;
   success?: boolean;
+}
+
+/** สถานที่ในเมืองคลองแสง (กติกา town1) */
+export type TownPlaceId = 'home' | 'park' | 'army' | 'police' | 'bts' | 'civic' | 'market' | 'school' | 'server';
+export type TownActId =
+  | 'nap'
+  | 'stroll'
+  | 'tipoff'
+  | 'permit'
+  | 'bribe'
+  | 'campaign'
+  | 'connection'
+  | 'study'
+  | 'rent'
+  | 'wash'
+  | 'shop';
+
+export interface TownState {
+  /** อยู่ที่ไหนตอนนี้ */
+  at: TownPlaceId;
+  /** นาทีของวัน (480 = 08:00, 1440 = เที่ยงคืน) */
+  clock: number;
+  /** กิจกรรมที่ทำไปแล้ววันนี้ */
+  used: TownActId[];
+  /** ฝีมือจากโรงเรียนอาชญากร */
+  skill: number;
+  /** ติดสายข้าราชการเลวกี่ซอง */
+  ties: number;
+  permit?: boolean;
+  seat?: boolean;
+  serverUntil?: number;
+  serverSince?: number;
+  connectionDay?: number;
+  /** คืนนี้นอนข้างทาง */
+  rough?: boolean;
+  /** วันนี้โดนด่านตำรวจจำหน้าแล้ว */
+  spotted?: boolean;
 }
 
 export type SoiPlaceId = 'market' | 'temple' | 'field' | 'dorm' | 'mookata';
@@ -292,6 +330,8 @@ export interface GameState {
   preFlow?: Partial<Record<FlowKind, number>>;
   /** ใช้ย้อนวันไปแล้วกี่ครั้ง (ทำได้ครั้งเดียวต่อรอบ) */
   rewinds?: number;
+  /** เมืองคลองแสง (กติกา town1) */
+  town?: TownState;
   /** เหยื่อที่นัดกลับมาหา (กติกา 1.2) */
   returns?: VictimReturn[];
   history: DayLog[];
@@ -337,6 +377,10 @@ export type Action =
   | { t: 'escapeSurrender'; custody?: true | undefined }
   | { t: 'custodyVerdict'; answer: number[] | null }
   | { t: 'retire' }
+  | { t: 'go'; place: TownPlaceId; detour?: true | undefined }
+  | { t: 'townAct'; act: TownActId }
+  | { t: 'leaveShop' }
+  | { t: 'sleep' }
   /** ย้อนกลับไปต้นวัน (ประมวลผลใน replay เท่านั้น) */
   | { t: 'rewindDay' };
 

@@ -22,6 +22,8 @@ import { MemeSticker } from '../components/MemeSticker';
 import { reactionMeme } from '../game/memes';
 import { RewindButton } from '../components/RiskExtras';
 import { SoiBoard } from '../components/SoiBoard';
+import { jobDoneToday, TownBoard } from '../components/TownBoard';
+import { placeOfJob, type TownPlaceId } from '@hts/shared';
 
 export function PlayScreen({
   state,
@@ -39,10 +41,15 @@ export function PlayScreen({
   const portrait = usePlayerPortrait(state.characterId);
   /** งานที่เลือกบนกระดานซอย ใช้ร่วมกับหน้าวางแผน */
   const [boardPick, setBoardPick] = useState<string | null>(null);
+  /** สถานที่ที่แตะดูบนแผนที่เมือง */
+  const [townPick, setTownPick] = useState<TownPlaceId | null>(null);
   const [dismissedTick, setDismissedTick] = useState<number>();
   const [beforeDecision, setBeforeDecision] = useState<{ cash: number; actionCount: number }>();
-  const results = state.lastResults.filter(result =>
-    result.kind !== 'news' && !(result.kind === 'event' && soiSketches.some(s => result.textKey?.startsWith(s.id + ':'))));
+  const results = state.lastResults.filter(
+    (result) =>
+      result.kind !== 'news' &&
+      !(result.kind === 'event' && soiSketches.some((s) => result.textKey?.startsWith(s.id + ':'))),
+  );
   const resultLines = results
     .map((result) => describeResult(result, state))
     .filter((line): line is ResultLine => line !== null);
@@ -90,12 +97,18 @@ export function PlayScreen({
       dispatch(action);
     },
   };
-  const careerScene = state.pendingEvents[0]?.startsWith('side_') &&
+  const careerScene =
+    state.pendingEvents[0]?.startsWith('side_') &&
     careerOrigins[state.characterId as keyof typeof careerOrigins];
-  const lifeScene = state.phase === 'event' ? content.events.find(ev => ev.id === state.pendingEvents[0])?.illustration?.scene : undefined;
+  const lifeScene =
+    state.phase === 'event'
+      ? content.events.find((ev) => ev.id === state.pendingEvents[0])?.illustration?.scene
+      : undefined;
   const scene =
     state.phase === 'event' && state.pendingEvents[0]
-      ? (careerScene ? originStories[careerScene].scene : lifeScene ?? `ev_${state.pendingEvents[0]}`)
+      ? careerScene
+        ? originStories[careerScene].scene
+        : (lifeScene ?? `ev_${state.pendingEvents[0]}`)
       : state.phase === 'escape' &&
           state.escape?.routeId &&
           sceneUrl(`escape_${state.escape.routeId}`)
@@ -103,7 +116,11 @@ export function PlayScreen({
         : state.phase;
   // ฉากเหตุการณ์/คอลเซ็นเตอร์/หนีตำรวจ เปิดภาพให้เห็นเยอะ หน้าที่เป็นรายการให้เห็นน้อยลง
   const tall = ['event', 'call', 'escape'].includes(state.phase);
-  const hasOwnScene = state.phase === 'event' && (Boolean(lifeScene) || state.pendingEvents[0] === 'counter_live' || soiSketches.some(s => s.id === state.pendingEvents[0]));
+  const hasOwnScene =
+    state.phase === 'event' &&
+    (Boolean(lifeScene) ||
+      state.pendingEvents[0] === 'counter_live' ||
+      soiSketches.some((s) => s.id === state.pendingEvents[0]));
   return (
     <div className="play-shell relative min-h-dvh">
       <SceneBackdrop id={scene} />
@@ -116,8 +133,16 @@ export function PlayScreen({
           วันนี้จะเอายังไงดี?
         </p>
         <div className="phase-track" aria-label="ลำดับของวัน">
-          {(['plan', state.phase === 'call' ? 'call' : 'invest', 'event', 'launder', 'shop',
-            ...(state.phase === 'escape' ? ['escape'] as const : [])] as const).map((phase, i) => (
+          {(
+            [
+              'plan',
+              state.phase === 'call' ? 'call' : 'invest',
+              'event',
+              'launder',
+              'shop',
+              ...(state.phase === 'escape' ? (['escape'] as const) : []),
+            ] as const
+          ).map((phase, i) => (
             <span key={phase} aria-current={state.phase === phase ? 'step' : undefined}>
               <b>0{i + 1}</b>
               {t(`phase.${phase}`)}
@@ -128,13 +153,13 @@ export function PlayScreen({
       <main
         className={`decision-panel relative z-10 ${state.phase === 'plan' ? 'is-planning' : ''}`}
       >
-        {!hasOwnScene && !(state.phase === 'escape' && (state.escape?.step === 'custody' || state.escape?.step === 'qte')) && <div className={tall ? 'scene-spacer scene-spacer-tall' : 'scene-spacer'} />}
+        {!hasOwnScene &&
+          !(
+            state.phase === 'escape' &&
+            (state.escape?.step === 'custody' || state.escape?.step === 'qte')
+          ) && <div className={tall ? 'scene-spacer scene-spacer-tall' : 'scene-spacer'} />}
         <div className="play-heading mb-3 flex items-center gap-3">
-          <Art
-            id={portrait}
-            size={60}
-            className="play-portrait shrink-0"
-          />
+          <Art id={portrait} size={60} className="play-portrait shrink-0" />
           <DailyNewspaper
             key={`${state.seed}-${state.day}`}
             state={state}
@@ -161,15 +186,52 @@ export function PlayScreen({
             </ul>
           )}
         </div>
-        {state.phase !== 'ended' && !(state.phase === 'escape' && (state.escape?.step === 'custody' || state.escape?.step === 'qte')) && (
-          <SoiBoard state={state} portrait={portrait} selected={boardPick} onPick={setBoardPick} />
-        )}
+        {state.town
+          ? state.phase === 'plan' && (
+              <TownBoard
+                state={state}
+                dispatch={props.dispatch}
+                portrait={portrait}
+                place={townPick}
+                onPlace={setTownPick}
+              />
+            )
+          : state.phase !== 'ended' &&
+            !(
+              state.phase === 'escape' &&
+              (state.escape?.step === 'custody' || state.escape?.step === 'qte')
+            ) && (
+              <SoiBoard
+                state={state}
+                portrait={portrait}
+                selected={boardPick}
+                onPick={setBoardPick}
+              />
+            )}
         {meme && !showResults && <MemeSticker meme={meme} />}
-        {onRewind && (state.phase === 'escape' || state.phase === 'event' || state.phase === 'launder' || state.phase === 'shop') && (
-          <div className="mb-3 flex justify-end"><RewindButton state={state} actions={actions} onRewind={onRewind} /></div>
-        )}
+        {onRewind &&
+          (state.phase === 'escape' ||
+            state.phase === 'event' ||
+            state.phase === 'launder' ||
+            state.phase === 'shop') && (
+            <div className="mb-3 flex justify-end">
+              <RewindButton state={state} actions={actions} onRewind={onRewind} />
+            </div>
+          )}
         <div key={phaseKey}>
-          {state.phase === 'plan' && <DayPlanner {...props} lastPlan={lastPlanFrom(actions)} pick={boardPick} onPick={setBoardPick} />}
+          {state.phase === 'plan' && !(state.town && jobDoneToday(state)) && (
+            <DayPlanner
+              {...props}
+              lastPlan={lastPlanFrom(actions)}
+              pick={boardPick}
+              onPick={(id) => {
+                setBoardPick(id);
+                // เลือกงานในเมือง: แผนที่ชี้ไปตึกของงานนั้น
+                const p = id && state.town ? placeOfJob(id)?.id : undefined;
+                if (p && p !== state.town?.at) setTownPick(p);
+              }}
+            />
+          )}
           {state.phase === 'invest' && <InvestPhase {...props} />}
           {state.phase === 'call' && <CallPhase {...props} />}
           {state.phase === 'event' && <EventPhase {...props} />}

@@ -17,6 +17,7 @@ import { edgeIncomePct, isRush, methodLevel, restHeatDecay, riskRules, tallyEdge
 import { addEvidence, afterShift, endOfDaySoi, isAlly, placeBonus, quietDayBonus } from './soi';
 import { applyNow, basePrice, contrabandWeight, dealDiscount, famePerShift, henchmanCap, hideoutPct, holdPrice, owns, placeUnlocked } from './shop';
 
+import { townHeatPct, townIncomePct, townNight } from './town';
 import { carOf, homeOf, outfitOf, petOf, reformIncomePct, reformOf } from './loadout';
 
 export const newsScout = { firstDay: 2, price: 350 } as const;
@@ -163,6 +164,7 @@ export function incomeBonusPct(s: GameState, c: GameContent, methodId: string): 
   if (fit?.methodIds.includes(methodId)) pct += fit.pct;
   if (reformOf(s)) pct += reformIncomePct;
   pct += edgeIncomePct(s, c);
+  pct += townIncomePct(s);
   return pct;
 }
 
@@ -182,6 +184,7 @@ export function heatBonusPct(s: GameState, c: GameContent, methodId: string): nu
   pct += hideoutPct(s, 'heatPct');
   pct += outfitOf(s).heatPct ?? 0;
   pct += carOf(s).heatPct ?? 0;
+  pct += townHeatPct(s);
   return Math.max(-90, pct);
 }
 
@@ -209,17 +212,21 @@ function makeVictim(s: GameState, c: GameContent, rng: Rng): CallVictim {
   };
 }
 
+/** วันพัก: Heat ลดเอง (ใช้ทั้งวันพักแบบเดิม และนอนทั้งวันในเมือง) */
+export function quietDay(s: GameState, c: GameContent): void {
+  s.heat -= restHeatDecay(s, c) + quietDayBonus(s) + homeOf(s).quietHeat;
+  s.dirtyCash += petOf(s).quietCash ?? 0;
+  clampHeat(s);
+  s.workStreak = 0;
+  tickIdle(s, c, null);
+}
+
 /** กดยืนยันการลงทุน → จ่ายต้นทุน แล้วคำนวณผล หรือเข้ามินิเกมคอลเซ็นเตอร์ */
 export function confirmInvest(s: GameState, c: GameContent, rng: Rng): void {
   const methodId = s.todayMethodId;
   tickMission(s, c, rng, methodId);
   if (methodId === null) {
-    // วันพัก: Heat ลดเอง
-    s.heat -= restHeatDecay(s, c) + quietDayBonus(s) + homeOf(s).quietHeat;
-    s.dirtyCash += petOf(s).quietCash ?? 0;
-    clampHeat(s);
-    s.workStreak = 0;
-    tickIdle(s, c, null);
+    quietDay(s, c);
     afterResolve(s, c, rng);
     return;
   }
@@ -452,6 +459,11 @@ function afterResolve(s: GameState, c: GameContent, rng: Rng): void {
 
 /** ไปขั้นฟอกเงิน (ข้ามไปร้านค้าถ้าไม่มีเงินสกปรก) */
 export function goToLaunder(s: GameState, c: GameContent, rng: Rng): void {
+  // เมืองคลองแสง: เลิกงานแล้วกลับไปเดินในเมือง ฟอกเงินที่ร้านทองในตลาดเอง
+  if (s.town) {
+    s.phase = 'plan';
+    return;
+  }
   if (s.dirtyCash > 0) {
     dealLaunderOffer(s, c, rng);
     s.phase = 'launder';
@@ -544,6 +556,7 @@ export function endDay(s: GameState, c: GameContent, rng: Rng): boolean {
   s.todayMethodId = null;
   updateLevel(s, c);
   endOfDaySoi(s, rng);
+  townNight(s, rng);
   if (s.day >= s.maxDays) return true;
   s.day++;
   releaseWash(s);
