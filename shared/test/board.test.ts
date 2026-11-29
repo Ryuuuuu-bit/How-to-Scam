@@ -2,7 +2,10 @@
 import { content } from '../data';
 import {
   boardClock,
+  boardNodes,
+  boardRoads,
   boardRoute,
+  type BoardNode,
   boardSpotOf,
   boardSpots,
   clockText,
@@ -42,14 +45,22 @@ describe('soi board', () => {
         }
         expect(r.points[0]).toEqual({ x: a.x, y: a.y });
         expect(r.points.at(-1)).toEqual({ x: b.x, y: b.y });
-        // ระหว่างแยกเดินเป็นเส้นตรงแนวนอนหรือแนวตั้งเท่านั้น
+        // ระหว่างแยกต้องเดินบนถนนที่มีจริงเท่านั้น ห้ามเดินทะลุบล็อก
+        const node = (p?: { x: number; y: number }) =>
+          (Object.keys(boardNodes) as BoardNode[]).find(
+            (n) => boardNodes[n].x === p?.x && boardNodes[n].y === p?.y,
+          );
         for (let i = 1; i < r.points.length - 2; i++) {
-          const p = r.points[i];
-          const q = r.points[i + 1];
-          expect(p && q && (p.x === q.x || p.y === q.y)).toBe(true);
+          const u = node(r.points[i]);
+          const v = node(r.points[i + 1]);
+          expect(
+            boardRoads.some((rd) => (rd.a === u && rd.b === v) || (rd.a === v && rd.b === u)),
+          ).toBe(true);
         }
         expect(r.minutes).toBeGreaterThan(0);
-        expect(r.blocks).toBeLessThanOrEqual(4);
+        expect(r.blocks).toBeLessThanOrEqual(6);
+        // ไปกลับใช้เวลาเท่ากัน
+        expect(boardRoute(content, b.id, a.id).minutes).toBe(r.minutes);
       }
   });
 

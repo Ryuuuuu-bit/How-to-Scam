@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   boardClock,
-  boardCols,
+  boardDistricts,
+  boardNodes,
+  boardRoads,
   boardRoute,
-  boardRows,
   boardSpotOf,
   boardSpots,
   clockText,
@@ -99,15 +100,31 @@ export function SoiBoard({
         data-has-map={map ? 'yes' : 'no'}
       >
         {!map && (
-          <>
-            {boardRows.map((y) => (
-              <span key={`r${y}`} className="soi-road soi-road-h" style={{ top: `${y}%` }} />
+          <svg
+            className="soi-streets"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path className="soi-canal" d="M0 99 C 25 96, 40 101, 60 98 S 90 96, 100 99" />
+            {boardRoads.map((r) => (
+              <line
+                key={`${r.a}-${r.b}`}
+                className={`soi-street is-${r.kind}`}
+                x1={boardNodes[r.a].x}
+                y1={boardNodes[r.a].y}
+                x2={boardNodes[r.b].x}
+                y2={boardNodes[r.b].y}
+              />
             ))}
-            {boardCols.map((x) => (
-              <span key={`c${x}`} className="soi-road soi-road-v" style={{ left: `${x}%` }} />
-            ))}
-          </>
+          </svg>
         )}
+        {!map &&
+          boardDistricts.map((d) => (
+            <span key={d.id} className="soi-district" style={{ left: `${d.x}%`, top: `${d.y}%` }}>
+              {d.label}
+            </span>
+          ))}
         {preview && preview.points.length > 1 && (
           <svg
             className="soi-route"
