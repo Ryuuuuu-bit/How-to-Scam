@@ -32,7 +32,7 @@
 .soi-board-map {
   position: relative;
   /* ไม่ให้กระดานสูงเกินครึ่งจอมือถือ */
-  width: min(100%, calc(56vh * 0.75));
+  width: min(100%, calc(62vh * 0.6));
   margin: 0 auto;
   aspect-ratio: 3 / 4;
   border-radius: 16px;
@@ -141,7 +141,7 @@
   color: #fff6e3;
   font-weight: 600;
   white-space: normal;
-  max-width: 64px;
+  max-width: 54px;
   border-radius: 6px;
   background: rgb(30 37 71 / 0.85);
   padding: 0 4px;
@@ -244,4 +244,80 @@
   letter-spacing: 0.04em;
   opacity: 0.8;
   pointer-events: none;
+}
+
+/* เมืองใหม่: สวน ค่ายทหาร รถไฟฟ้า ของประดับฉาก รถในเมือง สถานที่สำคัญ */
+.soi-parkland {
+  fill: #2f6b4b;
+  opacity: 0.55;
+}
+.soi-armyland {
+  fill: #4b5233;
+  opacity: 0.55;
+  stroke: #b9b37a;
+  stroke-width: 0.5;
+  stroke-dasharray: 1 0.8;
+}
+.soi-street.is-park {
+  stroke-width: 2.2;
+  stroke: #7fb08a;
+  stroke-dasharray: 1.6 1.2;
+}
+.soi-street.is-bts {
+  stroke-width: 2.6;
+  stroke: #9fd8ff;
+  stroke-dasharray: 5 1;
+  opacity: 0.9;
+}
+.soi-decor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 0.95rem;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.soi-traffic {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -60%);
+  font-size: 1rem;
+  transition-property: left, top;
+  transition-timing-function: linear;
+  pointer-events: none;
+}
+.soi-traffic.is-train {
+  font-size: 1.2rem;
+}
+.soi-spot.is-landmark {
+  cursor: pointer;
+}
+.soi-spot.is-landmark .soi-spot-emoji {
+  background: #6b5fb0;
+}
+.soi-spot.is-big .soi-spot-emoji {
+  width: 44px;
+  height: 44px;
+  font-size: 1.5rem;
+}
+.soi-spot.is-landmark:hover,
+.soi-spot.is-landmark:focus-visible {
+  border-color: #9fd8ff;
+  outline: none;
+}
+.soi-board-info {
+  margin: 6px 2px 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.soi-board-soon {
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .soi-traffic {
+    transition: none;
+  }
+}
+
+.soi-board .soi-spot.is-big .soi-spot-label {
+  max-width: 74px;
 }

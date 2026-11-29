@@ -20,6 +20,25 @@ import { botAction, soiAction } from './helpers';
 describe('soi board', () => {
   const spots = boardSpots(content);
 
+  it('places the city landmarks and lets the BTS cut across town', () => {
+    for (const id of [
+      'park',
+      'bts_north',
+      'bts_south',
+      'army',
+      'server_tower',
+      'crime_school',
+      'party_hq',
+      'gov_good',
+      'gov_bad',
+    ])
+      expect(spots.find((s) => s.id === id)?.info).toBeTruthy();
+    const ride = boardRoute(content, 'bts_north', 'bts_south');
+    expect(ride.bts).toBe(true);
+    expect(ride.minutes).toBeLessThan(40);
+    expect(boardRoute(content, 'home', 'market').bts).toBe(false);
+  });
+
   it('gives every daily job its own building plus home, bank, market and police', () => {
     for (const m of content.methods)
       expect(spots.filter((s) => s.methodId === m.id)).toHaveLength(1);
@@ -58,7 +77,7 @@ describe('soi board', () => {
           ).toBe(true);
         }
         expect(r.minutes).toBeGreaterThan(0);
-        expect(r.blocks).toBeLessThanOrEqual(6);
+        expect(r.blocks).toBeLessThanOrEqual(8);
         // ไปกลับใช้เวลาเท่ากัน
         expect(boardRoute(content, b.id, a.id).minutes).toBe(r.minutes);
       }

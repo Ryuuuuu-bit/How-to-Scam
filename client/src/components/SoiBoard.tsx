@@ -1,17 +1,22 @@
-// กระดานซอย: ตึกของงานรายวัน ตัวหมากเดินตามถนนระหว่างขั้นของวัน และนาฬิกาของวัน
-// ภาพจาก GPT ใช้ชื่อ board--map / board--<id> / walker--<characterId> ถ้ายังไม่มีใช้ภาพสำรอง
+// กระดานเมือง: ตึกของงานรายวัน สถานที่สำคัญ ของประดับฉาก รถในเมือง ตัวหมากเดินตามถนน และนาฬิกาของวัน
+// ภาพใช้ชื่อ board--map / board--<id> / walker--<characterId> ถ้ายังไม่มีใช้ภาพสำรองที่วาดด้วยโค้ด
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BOARD_ASPECT,
   boardClock,
+  boardDecor,
   boardDistricts,
   boardNodes,
   boardRoads,
   boardRoute,
   boardSpotOf,
   boardSpots,
+  boardTraffic,
   clockText,
   jobHours,
   methodBlock,
+  type BoardSpot,
+  type DecorKind,
   type GameState,
   type Point,
 } from '@hts/shared';
@@ -21,12 +26,67 @@ import { Art } from './ui';
 import { fmt, lt } from '../i18n';
 import './soi-board.css';
 
-const fixedIcon: Record<string, string> = { home: '🏠', bank: '🏦', market: '🏮', police: '🚓' };
+const spotIcon: Record<string, string> = {
+  home: '🏠',
+  bank: '🏦',
+  market: '🏮',
+  police: '🚓',
+  park: '🌳',
+  bts_north: '🚉',
+  bts_south: '🚉',
+  army: '🪖',
+  server_tower: '🖥️',
+  crime_school: '🎓',
+  party_hq: '🗳️',
+  gov_good: '🏛️',
+  gov_bad: '💼',
+};
+const decorIcon: Record<DecorKind, string> = {
+  tree: '🌳',
+  pond: '🦆',
+  lamp: '🏮',
+  boat: '🛶',
+  fence: '🚧',
+  billboard: '📢',
+  stall: '🍢',
+  flag: '🚩',
+};
+const trafficIcon = { tuktuk: '🛺', motorbike: '🛵', train: '🚝', patrol: '🚓' } as const;
 const reduceMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** เวลาเดินต่อช่วงถนนบนจอ (มิลลิวินาที) */
 const MS_PER_LEG = 420;
+/** เวลารถในเมืองวิ่งต่อช่วง */
+const MS_TRAFFIC = 1800;
+
+/** รถในเมืองวิ่งวนตามถนน (หยุดนิ่งเมื่อเครื่องตั้งลดการเคลื่อนไหว) */
+function Traffic() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (reduceMotion()) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), MS_TRAFFIC);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <>
+      {boardTraffic.map((v, i) => {
+        const node = v.loop[(tick + i) % v.loop.length] ?? v.loop[0];
+        const p = node ? boardNodes[node] : { x: 50, y: 50 };
+        return (
+          <span
+            key={`${v.kind}-${i}`}
+            className={`soi-traffic is-${v.kind}`}
+            style={{ left: `${p.x}%`, top: `${p.y}%`, transitionDuration: `${MS_TRAFFIC}ms` }}
+            aria-hidden="true"
+          >
+            {trafficIcon[v.kind]}
+          </span>
+        );
+      })}
+    </>
+  );
+}
 
 export function SoiBoard({
   state,
@@ -46,9 +106,10 @@ export function SoiBoard({
   const planning = state.phase === 'plan';
   const spotOf = (id: string) => spots.find((s) => s.id === id);
   const start = spotOf(target) ?? spotOf('home');
-  const [pos, setPos] = useState<Point>(() => ({ x: start?.x ?? 14, y: start?.y ?? 91 }));
+  const [pos, setPos] = useState<Point>(() => ({ x: start?.x ?? 9, y: start?.y ?? 87 }));
   const [walking, setWalking] = useState(false);
   const [legMs, setLegMs] = useState(0);
+  const [info, setInfo] = useState<BoardSpot | null>(null);
   const last = useRef(target);
 
   // เดินจากจุดเดิมไปจุดใหม่ทีละช่วงถนนเมื่อขั้นของวันเปลี่ยน
@@ -56,8 +117,7 @@ export function SoiBoard({
     const from = last.current;
     last.current = target;
     const end = spotOf(target);
-    if (!end) return;
-    if (from === target) return;
+    if (!end || from === target) return;
     const route = boardRoute(content, from, target);
     if (reduceMotion() || route.points.length < 2) {
       setPos({ x: end.x, y: end.y });
@@ -80,11 +140,12 @@ export function SoiBoard({
   const pickedMethod = selected ? content.methods.find((m) => m.id === selected) : undefined;
   const arrive = preview ? 8 * 60 + preview.minutes : 0;
   const done = pickedMethod ? arrive + jobHours(content, pickedMethod.id) * 60 : 0;
+  const money = state.dirtyCash + state.cleanCash;
 
   return (
     <section
       className={`soi-board ${planning ? 'is-planning' : 'is-compact'}`}
-      aria-label="กระดานซอย"
+      aria-label="กระดานเมือง"
     >
       <div className="soi-board-top">
         <span className="soi-board-clock" aria-label={`เวลาในเกม ${clockText(clock)}`}>
@@ -96,7 +157,7 @@ export function SoiBoard({
       </div>
       <div
         className="soi-board-map"
-        style={map ? { backgroundImage: `url(${map})` } : undefined}
+        style={{ aspectRatio: BOARD_ASPECT, ...(map ? { backgroundImage: `url(${map})` } : {}) }}
         data-has-map={map ? 'yes' : 'no'}
       >
         {!map && (
@@ -107,6 +168,8 @@ export function SoiBoard({
             aria-hidden="true"
           >
             <path className="soi-canal" d="M0 99 C 25 96, 40 101, 60 98 S 90 96, 100 99" />
+            <rect className="soi-parkland" x="36" y="45" width="28" height="15" rx="3" />
+            <rect className="soi-armyland" x="76" y="4" width="22" height="15" rx="1" />
             {boardRoads.map((r) => (
               <line
                 key={`${r.a}-${r.b}`}
@@ -125,6 +188,18 @@ export function SoiBoard({
               {d.label}
             </span>
           ))}
+        {!map &&
+          boardDecor.map((d, i) => (
+            <span
+              key={i}
+              className={`soi-decor is-${d.kind}`}
+              style={{ left: `${d.x}%`, top: `${d.y}%` }}
+              aria-hidden="true"
+            >
+              {decorIcon[d.kind]}
+            </span>
+          ))}
+        <Traffic />
         {preview && preview.points.length > 1 && (
           <svg
             className="soi-route"
@@ -138,30 +213,33 @@ export function SoiBoard({
         {spots.map((s) => {
           const m = s.methodId ? content.methods.find((x) => x.id === s.methodId) : undefined;
           const block = m ? methodBlock(state, content, m) : null;
+          const broke = !!m && m.cost > money;
           const art = ART[`board:${s.id}`]?.src;
           const here = target === s.id;
           const picked = selected === s.id;
-          const broke = !!m && m.cost > state.dirtyCash + state.cleanCash;
           const canPick = planning && !!m && block === null && !broke && !!onPick;
-          const name = m ? lt(m.name) : s.label;
+          const isLandmark = s.kind === 'landmark';
           return (
             <button
               key={s.id}
               type="button"
-              className={`soi-spot ${m ? 'is-job' : 'is-fixed'} ${block || broke ? 'is-locked' : ''} ${picked ? 'is-picked' : ''} ${here ? 'is-here' : ''}`}
+              className={`soi-spot is-${s.kind} ${s.big ? 'is-big' : ''} ${block || broke ? 'is-locked' : ''} ${picked ? 'is-picked' : ''} ${here ? 'is-here' : ''}`}
               style={{ left: `${s.x}%`, top: `${s.y}%` }}
-              disabled={!canPick}
+              disabled={!canPick && !isLandmark}
               aria-pressed={m ? picked : undefined}
-              aria-label={`${s.label}${m ? ` · ${name}` : ''}${block === 'level' ? ' · ยังไม่ปลดล็อก' : block ? ' · วันนี้ทำไม่ได้' : broke ? ' · ทุนไม่พอ' : ''}`}
-              onClick={() => m && onPick?.(m.id)}
+              aria-label={`${s.label}${m ? ` · ${lt(m.name)}` : ''}${block === 'level' ? ' · ยังไม่ปลดล็อก' : block ? ' · วันนี้ทำไม่ได้' : broke ? ' · ทุนไม่พอ' : ''}`}
+              onClick={() => {
+                if (isLandmark) setInfo(info?.id === s.id ? null : s);
+                else if (m) onPick?.(m.id);
+              }}
             >
               {art ? (
                 <img src={art} alt="" className="soi-spot-art" draggable={false} />
               ) : m ? (
-                <Art id={`method:${m.id}`} size={34} className="soi-spot-icon" />
+                <Art id={`method:${m.id}`} size={30} className="soi-spot-icon" />
               ) : (
                 <span className="soi-spot-emoji" aria-hidden="true">
-                  {fixedIcon[s.id] ?? '🏚️'}
+                  {spotIcon[s.id] ?? '🏢'}
                 </span>
               )}
               <span className="soi-spot-label">{s.label}</span>
@@ -181,12 +259,21 @@ export function SoiBoard({
           {walker ? <img src={walker} alt="" draggable={false} /> : <Art id={portrait} size={36} />}
         </span>
       </div>
-      {planning && (
-        <p className="soi-board-hint" role="status">
-          {pickedMethod && preview
-            ? `${lt(pickedMethod.name)} · เดิน ${preview.minutes} นาที ถึง ${clockText(arrive)} · ทำงาน ${jobHours(content, pickedMethod.id)} ชม. เลิก ${clockText(done)} · ทุน ฿${fmt(pickedMethod.cost)}`
-            : 'แตะตึกเพื่อเลือกงานวันนี้ ตัวหมากจะเดินไปทำงาน ธนาคาร ตลาด แล้วกลับบ้าน'}
+      {info ? (
+        <p className="soi-board-info" role="status">
+          <b>
+            {spotIcon[info.id] ?? '🏢'} {info.label}
+          </b>{' '}
+          {info.info} <span className="soi-board-soon">· เปิดให้ใช้ในอัปเดตเวลาเมือง</span>
         </p>
+      ) : (
+        planning && (
+          <p className="soi-board-hint" role="status">
+            {pickedMethod && preview
+              ? `${lt(pickedMethod.name)} · ${preview.bts ? 'นั่งรถไฟฟ้า' : 'เดิน'} ${preview.minutes} นาที ถึง ${clockText(arrive)} · ทำงาน ${jobHours(content, pickedMethod.id)} ชม. เลิก ${clockText(done)} · ทุน ฿${fmt(pickedMethod.cost)}`
+              : 'แตะตึกเพื่อเลือกงานวันนี้ แตะสถานที่สำคัญเพื่อดูว่าใช้ทำอะไร'}
+          </p>
+        )
       )}
     </section>
   );
